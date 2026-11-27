@@ -19,7 +19,6 @@ Everything business-specific lives in **`js/config.js`**:
 | `whatsappNumber` | Digits only, with country code (e.g. `919876543210`). Every "Order" / "WhatsApp" button uses it. |
 | `supportHours`, `email` | Shown in the footer. |
 | `products` | Product cards. Each product has a `brand` (`mcafee` / `kaspersky` / `quickheal`), `name`, optional `badge`, `features`, and one or more `plans` with `label`, `mrp` and `price`. |
-| `GOOGLE_CLIENT_ID` | Optional Google sign-in (see below). Top of the file. |
 | `postPurchaseSupport` | The `@keyguardsupport` handle, always labeled "post-purchase support only". Set `url` to its profile/chat link to make it clickable; empty `handle` hides it. Ordering never uses it. |
 
 When someone taps **Order on WhatsApp**, the chat opens with the product, plan and price pre-filled.
@@ -30,35 +29,40 @@ To add a WhatsApp button anywhere in the HTML, give a link a `data-wa` attribute
 <a href="#" class="btn btn-wa" data-wa="Hi KeyGuard, ...">Chat</a>
 ```
 
-## Google sign-in (optional)
+## Sign in (optional)
 
-Customers can sign in with Google from the header. It never gates anything — plans, prices and
-ordering are the same for everyone. Once signed in, their name and email are added to the
-WhatsApp messages (they can switch that off in the account window), so orders are easier to match.
+The **Sign in** button sits in the top bar next to **Order on WhatsApp** (on phones the Order button
+shrinks to a WhatsApp icon). It opens the Account window: **Full name**, **Email address**,
+**WhatsApp mobile number** (optional) and **Password**.
 
-1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials) create an
-   **OAuth client ID** of type **Web application**.
-2. Under **Authorized JavaScript origins** add every address the site runs on — just the origin,
-   no path: e.g. `https://<your-user>.github.io` and `http://localhost:8080` for local testing.
-3. Paste the Client ID into `GOOGLE_CLIENT_ID` at the top of `js/config.js`.
+- **Nothing is gated** — plans, prices and ordering are the same for everyone.
+- Once signed in, the header greets the customer ("Hi, Mohit") and their name, email and number are
+  added to the WhatsApp messages, so orders are easier to match. They can switch that off, or
+  **Edit details**, from the same window.
+- **Password:** it matches the email address automatically and follows it as it's typed. **Edit**
+  lets the customer choose their own (6+ characters); **Use my email** links it back. It's needed for
+  one thing: signing back in on that device after **Sign out**, which keeps the details.
+  **Remove my details** deletes them.
+- A bare 10-digit number is treated as Indian (+91); other countries need the `+` and country code.
+- The example values shown in the empty fields are placeholders in the Account window in
+  `index.html`; visitors type their own.
 
-The **Sign in** button is always in the top bar, next to **Order on WhatsApp** (on phones the Order
-button shrinks to a WhatsApp icon). Until step 3 is done, the window it opens shows a greyed-out
-"Continue with Google" button and says sign-in is coming soon (on localhost it shows setup instructions
-instead). Google sign-in doesn't work from a `file://` page — use a local server.
+How it works: everything is kept in `localStorage` in that browser only — there is no server and no
+real account. The password is never stored as text, only as a salted PBKDF2-SHA256 hash. Hashing
+needs an https page (GitHub Pages is https; `localhost` works too). On a plain-http host the password
+isn't kept, and **Sign out** simply removes the details.
 
-How it works: `js/auth.js` loads `https://accounts.google.com/gsi/client` only when someone opens the
-Sign in window, renders Google's button with JavaScript, and decodes the returned ID token in the
-browser. There is no server, so the token is **not verified** — it's used only to personalise the page.
-The name/email/photo are kept in `localStorage` on that device until the customer signs out.
+> This is a convenience, not security. Anyone using that browser can read or clear its storage, and a
+> password that equals the email address can be guessed by anyone who knows the email. Real accounts
+> (signing in on another device, protecting order history) need a server.
 
 ## Structure
 
 ```
 index.html        sections: hero, trust bar, products, how it works, remote tools, FAQ, CTA, footer
 css/styles.css    dark theme; colour tokens at the top under :root
-js/config.js      number, contact details, products & prices, Google Client ID
-js/auth.js        optional Google sign-in: header button, account window, profile
+js/config.js      number, contact details, products & prices
+js/auth.js        optional Sign in: header button, Account window, profile kept in localStorage
 js/main.js        renders product cards, plan switcher, brand filter, tool tabs, mobile nav, WhatsApp links
 ```
 

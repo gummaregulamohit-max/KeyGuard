@@ -9,13 +9,14 @@
      Every WhatsApp link keeps its base message in data-wa; the href is built from it.
      That lets wireWhatsApp() rebuild them all when the customer signs in or out. */
 
-  // Signed in (and pre-fill left on)? Introduce the customer right after the greeting:
-  // "Hi KeyGuard, this is Asha (asha@gmail.com). I'd like to order: …"
+  // Signed in or details saved (and pre-fill left on)? Introduce the customer after the greeting:
+  // "Hi KeyGuard, this is Asha (asha@gmail.com, +91 98765 43210). I'd like to order: …"
   function withCustomer(text) {
     const auth = window.KeyGuardAuth;
     const u = auth && auth.prefillUser;
     if (!u) return text;
-    const who = u.name ? `${u.name} (${u.email})` : u.email;
+    const contact = [u.email, u.phone].filter(Boolean).join(", ");
+    const who = u.name ? `${u.name} (${contact})` : contact;
     const m = /^(Hi [^,\n]+,)\s*([\s\S]*)$/.exec(text);
     if (!m) return `${text}\n\n— ${who}`;
     const rest = m[2] ? m[2][0].toUpperCase() + m[2].slice(1) : "";

@@ -52,7 +52,7 @@
         <a href="#" class="btn btn-wa btn-sm nav-order" aria-label="Order on WhatsApp" data-wa="Hi KeyGuard, I'd like to buy an antivirus license.">
           <svg><use href="#i-whatsapp"/></svg><span class="nav-order-label">Order on WhatsApp</span>
         </a>
-        <!-- Optional Google sign-in (js/auth.js); opens the Sign in window -->
+        <!-- Optional sign-in (js/auth.js); opens the Account window -->
         <button type="button" class="account-btn" id="accountBtn" aria-haspopup="dialog" aria-controls="authDialog">
           <span class="account-avatar" id="accountAvatar" aria-hidden="true"><svg><use href="#i-user"/></svg></span>
           <span class="account-label" id="accountLabel">Sign in</span>
@@ -471,8 +471,9 @@
     </div>
   </dialog>
 
-  <!-- Account window (opened by "Sign in" in the header). Signing in is optional:
-       plans, prices and ordering are the same whether or not you sign in. -->
+  <!-- Account window (opened by "Sign in" in the header). Optional: plans, prices and
+       ordering are the same for everyone. Everything is kept in this browser only (js/auth.js).
+       The example values below are placeholders; visitors type their own. -->
   <dialog class="auth-dialog" id="authDialog" aria-labelledby="authTitle" data-state="out">
     <div class="auth-box">
       <div class="pay-head">
@@ -485,19 +486,66 @@
         </button>
       </div>
 
-      <!-- Signed out -->
-      <div class="auth-view auth-view-out">
-        <p class="auth-lead">Optional — you can browse plans and order on WhatsApp without an account. Signing in just adds your name and email to your WhatsApp messages, so we can find your order faster.</p>
-        <!-- Google Identity Services renders its "Continue with Google" button in here (js/auth.js) -->
-        <div class="gsi-slot" id="gsiButton"></div>
-        <p class="auth-status" id="authStatus" role="status" aria-live="polite"></p>
-        <button type="button" class="pay-link" id="authRetry" hidden>Try again</button>
-        <ul class="auth-perks">
-          <li><svg><use href="#i-check"/></svg> No new password to remember</li>
-          <li><svg><use href="#i-check"/></svg> Your details stay on this device</li>
-          <li><svg><use href="#i-check"/></svg> Same plans and prices for everyone</li>
-        </ul>
-      </div>
+      <!-- New profile (state "out") and "Edit details" (state "edit") -->
+      <form class="auth-form" id="authForm" novalidate>
+        <p class="auth-lead auth-new-only">Optional — plans, prices and ordering are the same for everyone. Signing in just adds your name, email and WhatsApp number to your order messages, so we can find your order faster.</p>
+        <div class="field">
+          <label for="authFieldName">Full name</label>
+          <input id="authFieldName" name="name" type="text" autocomplete="name" maxlength="80" required placeholder="Mohit Kumar G" aria-describedby="authFieldNameErr" />
+          <p class="field-error" id="authFieldNameErr"></p>
+        </div>
+        <div class="field">
+          <label for="authFieldEmail">Email address</label>
+          <input id="authFieldEmail" name="email" type="email" autocomplete="email" maxlength="254" autocapitalize="off" spellcheck="false" required placeholder="gmohitkumar.6629@gmail.com" aria-describedby="authFieldEmailErr" />
+          <p class="field-error" id="authFieldEmailErr"></p>
+        </div>
+        <div class="field">
+          <label for="authFieldPhone">WhatsApp mobile number <small>(optional)</small></label>
+          <input id="authFieldPhone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="7892641875" aria-describedby="authFieldPhoneHint authFieldPhoneErr" />
+          <p class="field-hint" id="authFieldPhoneHint">10-digit Indian number, or start with + and your country code.</p>
+          <p class="field-error" id="authFieldPhoneErr"></p>
+        </div>
+        <div class="field">
+          <div class="field-label-row">
+            <label for="authFieldPassword">Password</label>
+            <!-- "Edit" unlinks the password from the email; "Use my email" links it again -->
+            <button type="button" class="field-action" id="authPwMode" aria-controls="authFieldPassword">Edit</button>
+          </div>
+          <div class="pw-wrap">
+            <input id="authFieldPassword" name="password" type="password" autocomplete="new-password" maxlength="128" autocapitalize="off" spellcheck="false" placeholder="Same as your email address" aria-describedby="authFieldPasswordHint authFieldPasswordErr" />
+            <button type="button" class="pw-toggle" aria-controls="authFieldPassword" aria-pressed="false">Show</button>
+          </div>
+          <p class="field-hint" id="authFieldPasswordHint"></p>
+          <p class="field-error" id="authFieldPasswordErr"></p>
+        </div>
+        <button type="submit" class="btn btn-accent btn-block" id="authSave">Sign in</button>
+        <button type="button" class="pay-link auth-edit-only" id="authCancel">Cancel</button>
+        <p class="auth-form-note">Kept only in this browser. Nothing is sent to us until you message us on WhatsApp.</p>
+      </form>
+
+      <!-- Signed out but details still saved on this device: sign back in with the password -->
+      <form class="auth-view auth-view-locked" id="authUnlock" novalidate>
+        <p class="auth-lead">Enter your password to use your saved details again.</p>
+        <div class="auth-profile">
+          <span class="auth-avatar" id="authLockAvatar" aria-hidden="true"></span>
+          <div class="auth-who">
+            <strong id="authLockName"></strong>
+            <span id="authLockEmail"></span>
+          </div>
+        </div>
+        <!-- Lets password managers pair the saved password with this email -->
+        <input type="text" class="sr-only" id="authLockUser" autocomplete="username" tabindex="-1" aria-hidden="true" readonly />
+        <div class="field">
+          <label for="authUnlockPassword">Password</label>
+          <div class="pw-wrap">
+            <input id="authUnlockPassword" name="password" type="password" autocomplete="current-password" maxlength="128" autocapitalize="off" spellcheck="false" required aria-describedby="authUnlockPasswordErr" />
+            <button type="button" class="pw-toggle" aria-controls="authUnlockPassword" aria-pressed="false">Show</button>
+          </div>
+          <p class="field-error" id="authUnlockPasswordErr"></p>
+        </div>
+        <button type="submit" class="btn btn-accent btn-block" id="authUnlockBtn">Sign in</button>
+        <p class="auth-form-note">Forgot it, or not you? <button type="button" class="pay-link" data-auth-remove>Remove these details</button></p>
+      </form>
 
       <!-- Signed in -->
       <div class="auth-view auth-view-in">
@@ -506,16 +554,22 @@
           <div class="auth-who">
             <strong id="authName"></strong>
             <span id="authEmail"></span>
+            <span id="authPhone" hidden></span>
+            <span class="auth-source">Saved on this device</span>
           </div>
         </div>
         <label class="auth-toggle">
           <input type="checkbox" id="authPrefill" checked />
-          <span>Add my name &amp; email to WhatsApp messages <small>You'll see them in the chat and can edit them before sending.</small></span>
+          <span>Add my details to WhatsApp messages <small>Your name, email and number appear in the chat, and you can edit them before sending.</small></span>
         </label>
         <a href="#" class="btn btn-wa btn-block" data-wa="Hi KeyGuard, I'd like to buy an antivirus license. Please share the best price.">
           <svg><use href="#i-whatsapp"/></svg> Order on WhatsApp
         </a>
-        <button type="button" class="btn btn-ghost btn-block" id="authSignOut">Sign out</button>
+        <div class="auth-actions">
+          <button type="button" class="btn btn-ghost" id="authEdit">Edit details</button>
+          <button type="button" class="btn btn-ghost" id="authSignOut">Sign out</button>
+        </div>
+        <p class="auth-form-note">Signing out keeps your details here for next time. On a shared computer? <button type="button" class="pay-link" data-auth-remove>Remove my details</button></p>
       </div>
 
       <div class="auth-support" data-support-block>

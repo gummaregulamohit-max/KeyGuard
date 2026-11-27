@@ -1,132 +1,139 @@
 /* ==========================================================================
-   KeyGuard — optional Google sign-in (Google Identity Services)
+   KeyGuard — optional Sign in (kept in this browser only)
 
-   Signing in never gates anything: plans, prices and ordering work the same
-   for everyone. It only lets the page greet the customer and add their name
-   and email to WhatsApp messages (see withCustomer() in main.js).
+   The header's "Sign in" button opens the Account window: full name, email,
+   optional WhatsApp number and a password. There is no server and no real
+   account: the profile lives in localStorage on this device.
 
-   The GIS library is loaded on demand, the first time someone opens the
-   Sign in window, and its button is rendered from JS into #gsiButton — so
-   there are no g_id_onload / g_id_signin elements on the page.
+   - Signing in never gates anything: plans, prices and ordering work the
+     same for everyone. Once signed in, the header greets the customer and
+     their details are added to WhatsApp messages (withCustomer() in main.js),
+     which they can switch off.
+   - The password follows the email address as it's typed ("linked"); "Edit"
+     lets the customer choose their own. It is stored only as a salted
+     PBKDF2-SHA256 hash, never as text, and is used for one thing: signing
+     back in on this device after "Sign out" (which keeps the details).
+     "Remove my details" deletes everything.
+   - This is a convenience, not security: anyone using this browser can read
+     or clear its storage.
    ========================================================================== */
 (function () {
   "use strict";
 
-  const cfg = window.KEYGUARD || {};
-  const GSI_SRC = "https://accounts.google.com/gsi/client";
   const STORE_KEY = "keyguard.account";
-  const CLIENT_ID = String(cfg.googleClientId || "").trim();
-  const configured = /^[\w-]+\.apps\.googleusercontent\.com$/.test(CLIENT_ID) && !/^YOUR_/i.test(CLIENT_ID);
-  const isLocal = location.protocol === "file:" || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const PBKDF2_ITERATIONS = 150000;
+  const MIN_PASSWORD = 6;
 
   const $ = (sel, root = document) => root.querySelector(sel);
 
-  /* ---------- Saved profile (this device only; the page works without it) ---------- */
+  /* ---------- Field rules (used for the forms and for anything read back from storage) ---------- */
+  const str = (v) => (typeof v === "string" ? v.trim() : "");
+  const cleanName = (v) => str(v).replace(/\s+/g, " ").slice(0, 80);
+  const cleanEmail = (v) => str(v).toLowerCase();
+  const validEmail = (v) => v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(v);
+
+  // WhatsApp number -> "+<country code><number>"; "" when empty, null when invalid.
+  // A bare 10-digit number is taken as Indian (+91), like the store's own number.
+  function normalizePhone(raw) {
+    const s = str(raw);
+    if (!s) return "";
+    if (!/^\+?[\d\s().-]+$/.test(s)) return null;
+    let d = s.replace(/\D/g, "");
+    if (!s.startsWith("+")) {
+      if (d.length === 11 && d[0] === "0") d = d.slice(1); // 0 98765 43210
+      if (d.length === 10) d = "91" + d;
+      else if (!(d.length === 12 && d.startsWith("91"))) return null;
+    }
+    if (d.startsWith("91")) return /^91[6-9]\d{9}$/.test(d) ? `+${d}` : null; // Indian mobiles start 6–9
+    return d.length >= 8 && d.length <= 15 && d[0] !== "0" ? `+${d}` : null;
+  }
+  const formatPhone = (p) => (/^\+91\d{10}$/.test(p) ? `+91 ${p.slice(3, 8)} ${p.slice(8)}` : p || "");
+
+  /* ---------- Password hash (Web Crypto) ----------
+     crypto.subtle exists only on secure pages (https, localhost, file). Elsewhere no
+     password is kept, and "Sign out" simply removes the details. */
+  const subtle = window.crypto && window.crypto.subtle;
+  const toB64 = (bytes) => btoa(String.fromCharCode(...bytes));
+  const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  async function derive(password, salt, iterations) {
+    const key = await subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+    const bits = await subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256);
+    return toB64(new Uint8Array(bits));
+  }
+  async function hashPassword(password) {
+    if (!subtle) return null;
+    const salt = window.crypto.getRandomValues(new Uint8Array(16));
+    return { salt: toB64(salt), hash: await derive(password, salt, PBKDF2_ITERATIONS), iter: PBKDF2_ITERATIONS };
+  }
+  async function checkPassword(password, pw) {
+    if (!subtle || !pw) return false;
+    return (await derive(password, fromB64(pw.salt), pw.iter)) === pw.hash;
+  }
+  const validHash = (pw) => !!pw && typeof pw === "object" && /^[A-Za-z0-9+/=]{16,}$/.test(pw.salt) &&
+    /^[A-Za-z0-9+/=]{40,}$/.test(pw.hash) && Number.isInteger(pw.iter) && pw.iter >= 10000 && pw.iter <= 5e6;
+
+  /* ---------- Saved profile ---------- */
   const store = {
     read() { try { return JSON.parse(localStorage.getItem(STORE_KEY)); } catch { return null; } },
     write(v) { try { localStorage.setItem(STORE_KEY, JSON.stringify(v)); } catch { /* private mode etc. */ } },
     clear() { try { localStorage.removeItem(STORE_KEY); } catch { /* ignore */ } },
   };
-  const str = (v) => (typeof v === "string" ? v.trim() : "");
   function sanitize(v) {
-    if (!v || typeof v !== "object" || !str(v.email)) return null;
-    const picture = str(v.picture);
+    if (!v || typeof v !== "object") return null;
+    const email = cleanEmail(v.email);
+    const name = cleanName(v.name);
+    if (!validEmail(email) || !name) return null;
+    const pw = validHash(v.pw) ? { salt: v.pw.salt, hash: v.pw.hash, iter: v.pw.iter } : null;
     return {
-      name: str(v.name),
-      givenName: str(v.givenName),
-      email: str(v.email),
-      picture: /^https:\/\//.test(picture) ? picture : "",
+      name,
+      email,
+      phone: normalizePhone(v.phone) || "",
       prefill: v.prefill !== false,
+      pwLinked: v.pwLinked !== false,
+      pw,
+      // Without a password there's nothing to sign back in with, so never "signed out"
+      signedIn: v.signedIn !== false || !pw,
     };
   }
 
-  let user = sanitize(store.read());
+  // Load, and rewrite anything older or malformed (e.g. a profile saved by an earlier version of the page)
+  const raw = store.read();
+  let user = sanitize(raw);
+  if (raw && JSON.stringify(raw) !== JSON.stringify(user)) user ? store.write(user) : store.clear();
 
-  /* ---------- ID token → profile ----------
-     Google returns a signed JWT. We only DECODE its payload here (base64url JSON);
-     this page has no server, so the token is not verified and the result is used
-     purely to personalise the page — never to unlock anything. */
-  function decodeJwtPayload(token) {
-    const part = String(token || "").split(".")[1];
-    if (!part) throw new Error("the response from Google was incomplete");
-    const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
-    const bin = atob(b64 + "===".slice((b64.length + 3) % 4));
-    // Decode as UTF-8 so names like "Ananyā" or "मोहित" come through intact
-    return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
-  }
+  let editing = false;    // "Edit details" form open
+  let linked = true;      // password field follows the email field
+  let busy = false;       // hashing in progress
 
-  function profileFrom(claims) {
-    // Cheap sanity checks on the decoded claims (not a substitute for server-side verification)
-    if (claims.aud !== CLIENT_ID) throw new Error("the sign-in was issued for a different site");
-    if (!/^(https:\/\/)?accounts\.google\.com$/.test(claims.iss)) throw new Error("the sign-in didn't come from Google");
-    if (typeof claims.exp === "number" && claims.exp * 1000 < Date.now() - 60000) throw new Error("the sign-in expired, please try again");
-    const p = sanitize({ name: claims.name, givenName: claims.given_name, email: claims.email, picture: claims.picture });
-    if (!p) throw new Error("Google didn't share an email address");
-    return p;
-  }
-
-  /* ---------- Load + initialise GIS on demand ---------- */
-  let gsiReady = null;
-  function loadGsi() {
-    const ready = () => window.google && window.google.accounts && window.google.accounts.id;
-    if (ready()) return Promise.resolve(ready());
-    return new Promise((resolve, reject) => {
-      const s = document.createElement("script");
-      s.src = GSI_SRC;
-      s.async = true;
-      s.onload = () => (ready() ? resolve(ready()) : reject(new Error("GIS did not initialise")));
-      s.onerror = () => { s.remove(); reject(new Error("GIS failed to load")); };
-      document.head.appendChild(s);
-    });
-  }
-  function initGsi() {
-    if (!gsiReady) {
-      gsiReady = loadGsi().then((id) => {
-        id.initialize({
-          client_id: CLIENT_ID,
-          callback: onCredential,
-          ux_mode: "popup",
-          auto_select: false,
-          context: "signin",
-        });
-        return id;
-      }).catch((err) => { gsiReady = null; throw err; }); // allow "Try again"
-    }
-    return gsiReady;
-  }
-
-  function onCredential(response) {
-    try {
-      setUser(profileFrom(decodeJwtPayload(response && response.credential)));
-      setStatus("");
-    } catch (err) {
-      setStatus(`Sign-in didn't complete: ${err.message}.`, { error: true });
-    }
-  }
+  const signedIn = () => !!(user && user.signedIn);
 
   /* ---------- State changes ---------- */
   function emit() {
     document.dispatchEvent(new CustomEvent("keyguard:auth", { detail: { user: api.user } }));
   }
-
-  function setUser(p) {
-    user = p;
-    store.write(user);
-    render();
-    emit();
+  function focusTitle() {
     const dlg = $("#authDialog");
     if (dlg && dlg.open) $("#authTitle").focus();
   }
-
-  function signOut() {
-    user = null;
-    store.clear();
-    const id = window.google && window.google.accounts && window.google.accounts.id;
-    if (id) id.disableAutoSelect();
+  function commit(next) {
+    user = next;
+    editing = false;
+    user ? store.write(user) : store.clear();
+    resetForms();
     render();
     emit();
-    const dlg = $("#authDialog");
-    if (dlg && dlg.open) { $("#authTitle").focus(); renderGoogleButton(); }
+  }
+
+  function signOut() {
+    if (!user) return;
+    if (!user.pw) return removeDetails();
+    commit({ ...user, signedIn: false });
+    close(); // the header now reads "Sign in"; focus returns to it
+  }
+
+  function removeDetails() {
+    commit(null);
+    focusTitle();
   }
 
   function setPrefill(on) {
@@ -136,109 +143,186 @@
     emit();
   }
 
+  /* ---------- Forms ---------- */
+  const FIELDS = { name: "#authFieldName", email: "#authFieldEmail", phone: "#authFieldPhone", password: "#authFieldPassword" };
+
+  function fieldError(input, msg) {
+    $(`#${input.id}Err`).textContent = msg || "";
+    if (msg) input.setAttribute("aria-invalid", "true");
+    else input.removeAttribute("aria-invalid");
+  }
+
+  // Keep the password field in step with "linked" (follows the email) / custom
+  function syncPassword() {
+    const pw = $(FIELDS.password);
+    const keepsOld = editing && user && user.pw && !user.pwLinked;
+    pw.readOnly = linked;
+    if (linked) pw.value = str($(FIELDS.email).value);
+    pw.placeholder = linked ? "Same as your email address" : keepsOld ? "Leave blank to keep it" : "";
+    $("#authPwMode").textContent = linked ? "Edit" : "Use my email";
+    $("#authPwMode").setAttribute("aria-label", linked ? "Choose a different password" : "Use my email address as the password");
+    $("#authFieldPasswordHint").textContent = linked
+      ? "Matches your email address and updates with it."
+      : keepsOld ? `Leave blank to keep your current password, or enter a new one (at least ${MIN_PASSWORD} characters).`
+      : `At least ${MIN_PASSWORD} characters.`;
+  }
+
+  function hidePasswords(root = document) {
+    root.querySelectorAll(".pw-toggle").forEach((b) => {
+      $(`#${b.getAttribute("aria-controls")}`).type = "password";
+      b.textContent = "Show";
+      b.setAttribute("aria-pressed", "false");
+    });
+  }
+
+  // Empty form for a new visitor, or filled in from `from` for "Edit details"
+  function resetForms(from) {
+    const form = $("#authForm");
+    if (!form) return;
+    form.reset();
+    Object.values(FIELDS).forEach((sel) => fieldError($(sel), ""));
+    if (from) {
+      $(FIELDS.name).value = from.name;
+      $(FIELDS.email).value = from.email;
+      $(FIELDS.phone).value = formatPhone(from.phone);
+    }
+    linked = from ? from.pwLinked || !from.pw : true;
+    $(FIELDS.password).value = "";
+    syncPassword();
+    $("#authSave").textContent = from ? "Save changes" : "Sign in";
+
+    $("#authUnlock").reset();
+    fieldError($("#authUnlockPassword"), "");
+    hidePasswords();
+  }
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    if (busy) return;
+    syncPassword();
+    const name = cleanName($(FIELDS.name).value);
+    const email = cleanEmail($(FIELDS.email).value);
+    const phone = normalizePhone($(FIELDS.phone).value);
+    const password = $(FIELDS.password).value;
+    const keepsOld = editing && user && user.pw && !user.pwLinked;
+    const errors = {
+      name: name ? "" : "Please enter your full name.",
+      email: !email ? "Please enter your email address." : validEmail(email) ? "" : "That email address doesn't look right.",
+      phone: phone === null ? "Enter a 10-digit mobile number, or + and your country code." : "",
+      password: linked ? ""
+        : !password ? (keepsOld ? "" : `Choose a password (at least ${MIN_PASSWORD} characters), or tap “Use my email”.`)
+        : password.length < MIN_PASSWORD ? `Use at least ${MIN_PASSWORD} characters.` : "",
+    };
+    let firstBad = null;
+    for (const [k, sel] of Object.entries(FIELDS)) {
+      fieldError($(sel), errors[k]);
+      if (errors[k] && !firstBad) firstBad = $(sel);
+    }
+    if (firstBad) return firstBad.focus();
+
+    busy = true;
+    $("#authSave").disabled = true;
+    try {
+      // Linked: the password IS the (lower-cased) email. Custom and left blank while editing: keep it.
+      const pw = linked ? await hashPassword(email) : password ? await hashPassword(password) : user.pw;
+      commit(sanitize({ name, email, phone, prefill: editing && user ? user.prefill : true, pwLinked: linked, pw, signedIn: true }));
+      focusTitle();
+    } catch {
+      fieldError($(FIELDS.password), "Couldn't save on this browser. Please try again.");
+    } finally {
+      busy = false;
+      $("#authSave").disabled = false;
+    }
+  }
+
+  async function onUnlock(e) {
+    e.preventDefault();
+    if (busy || !user) return;
+    const input = $("#authUnlockPassword");
+    if (!input.value) {
+      fieldError(input, "Enter your password.");
+      return input.focus();
+    }
+    busy = true;
+    $("#authUnlockBtn").disabled = true;
+    try {
+      // A linked password is the email, so ignore case and stray spaces for it
+      const ok = await checkPassword(user.pwLinked ? cleanEmail(input.value) : input.value, user.pw);
+      if (ok) {
+        commit({ ...user, signedIn: true });
+        focusTitle();
+      } else {
+        fieldError(input, "That password doesn't match.");
+        input.select();
+      }
+    } catch {
+      fieldError(input, "Couldn't check the password on this browser. Please try again.");
+    } finally {
+      busy = false;
+      $("#authUnlockBtn").disabled = false;
+    }
+  }
+
+  function startEdit() {
+    if (!user) return;
+    editing = true;
+    resetForms(user);
+    render();
+    $(FIELDS.name).focus();
+  }
+
+  function cancelEdit() {
+    editing = false;
+    resetForms();
+    render();
+    $("#authEdit").focus();
+  }
+
   /* ---------- Rendering ---------- */
-  const firstName = (u) => u.givenName || u.name.split(/\s+/)[0] || u.email.split("@")[0];
+  const firstName = (u) => u.name.split(" ")[0] || u.email.split("@")[0];
   const initials = (u) => (u.name || u.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
 
-  // Fills an avatar slot with the Google photo, falling back to initials.
-  // Built with DOM APIs (never innerHTML) because the name comes from the token.
+  // Initials when signed in, the person icon otherwise. textContent only: the name is user input.
   function paintAvatar(el, u) {
-    el.textContent = "";
-    if (!u) {
-      el.innerHTML = '<svg><use href="#i-user"/></svg>';
-      return;
-    }
-    const fallback = () => { el.textContent = initials(u); };
-    if (!u.picture) return fallback();
-    const img = new Image();
-    img.alt = "";
-    img.referrerPolicy = "no-referrer";
-    img.onerror = fallback;
-    img.src = u.picture;
-    el.appendChild(img);
+    if (u) el.textContent = initials(u);
+    else el.innerHTML = '<svg><use href="#i-user"/></svg>';
   }
 
   function render() {
     const btn = $("#accountBtn");
     if (btn) {
-      btn.classList.toggle("is-signed-in", !!user);
-      btn.setAttribute("aria-label", user ? `Your account: ${user.name || user.email}` : "Sign in");
-      $("#accountLabel").textContent = user ? firstName(user) : "Sign in";
-      paintAvatar($("#accountAvatar"), user);
+      const on = signedIn();
+      btn.classList.toggle("is-signed-in", on);
+      btn.setAttribute("aria-label", on ? `Your account: ${user.name}` : "Sign in");
+      $("#accountLabel").textContent = on ? `Hi, ${firstName(user)}` : "Sign in";
+      paintAvatar($("#accountAvatar"), on ? user : null);
     }
 
     const dlg = $("#authDialog");
     if (!dlg) return;
-    dlg.dataset.state = user ? "in" : "out";
-    $("#authTitle").textContent = user ? "You're signed in" : "Sign in to KeyGuard";
-    if (user) {
+    if (!signedIn()) editing = false;
+    const state = !user ? "out" : !user.signedIn ? "locked" : editing ? "edit" : "in";
+    dlg.dataset.state = state;
+    $("#authTitle").textContent =
+      state === "out" ? "Sign in to KeyGuard"
+      : state === "locked" ? `Welcome back, ${firstName(user)}`
+      : state === "edit" ? "Edit your details"
+      : `Hi, ${firstName(user)}`;
+
+    if (state === "locked") {
+      paintAvatar($("#authLockAvatar"), user);
+      $("#authLockName").textContent = user.name;
+      $("#authLockEmail").textContent = user.email;
+      $("#authLockUser").value = user.email;
+    }
+    if (state === "in") {
       paintAvatar($("#authAvatar"), user);
-      $("#authName").textContent = user.name || firstName(user);
+      $("#authName").textContent = user.name;
       $("#authEmail").textContent = user.email;
+      $("#authPhone").textContent = formatPhone(user.phone);
+      $("#authPhone").hidden = !user.phone;
       $("#authPrefill").checked = user.prefill;
     }
-  }
-
-  function setStatus(text, { error = false, retry = false } = {}) {
-    const el = $("#authStatus");
-    if (!el) return;
-    el.textContent = text;
-    el.classList.toggle("is-error", error);
-    $("#authRetry").hidden = !retry;
-  }
-
-  // Static markup only (no token data). Google's own button replaces it once GIS can run.
-  const G_LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true">' +
-    '<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>' +
-    '<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>' +
-    '<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>' +
-    '<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
-  function showPlaceholder(slot) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "gsi-placeholder";
-    b.disabled = true;
-    b.innerHTML = `${G_LOGO}<span>Continue with Google</span>`;
-    slot.appendChild(b);
-  }
-
-  function renderGoogleButton() {
-    const slot = $("#gsiButton");
-    slot.textContent = "";
-    slot.hidden = false;
-    if (!configured) {
-      showPlaceholder(slot);
-      if (isLocal) {
-        // For the site owner while testing locally
-        setStatus("Google sign-in isn't set up yet: paste your OAuth Client ID into GOOGLE_CLIENT_ID in js/config.js.", { error: true });
-      } else {
-        setStatus("Google sign-in is coming soon. You don't need an account to see plans or order on WhatsApp.");
-      }
-      return;
-    }
-    if (location.protocol === "file:") {
-      showPlaceholder(slot);
-      setStatus("Google sign-in needs the site to be served over http(s). Run a local server (e.g. npx serve .) and open it from there.", { error: true });
-      return;
-    }
-    slot.classList.add("is-loading");
-    setStatus("");
-    initGsi().then((id) => {
-      slot.classList.remove("is-loading");
-      slot.textContent = "";
-      id.renderButton(slot, {
-        type: "standard",
-        theme: "filled_black",
-        size: "large",
-        shape: "pill",
-        text: "continue_with",
-        logo_alignment: "left",
-        width: Math.max(200, Math.min(400, Math.floor(slot.clientWidth))),
-      });
-    }).catch(() => {
-      slot.classList.remove("is-loading");
-      setStatus("Couldn't reach Google. Check your connection (or ad blocker) and try again.", { error: true, retry: true });
-    });
   }
 
   /* ---------- Account window ---------- */
@@ -248,11 +332,12 @@
     render();
     if (typeof dlg.showModal === "function") dlg.showModal();
     else dlg.setAttribute("open", "");
-    if (!user) renderGoogleButton();
+    if (user && !user.signedIn) $("#authUnlockPassword").focus();
   }
 
   function close() {
     const dlg = $("#authDialog");
+    if (!dlg || !dlg.open) return;
     if (typeof dlg.close === "function") dlg.close();
     else dlg.removeAttribute("open");
   }
@@ -260,40 +345,73 @@
   function init() {
     const btn = $("#accountBtn");
     const dlg = $("#authDialog");
+    resetForms();
     render();
     if (!btn || !dlg) return;
 
     btn.addEventListener("click", open);
-    // Start fetching GIS as soon as someone shows intent, so the button is ready on open
-    const warm = () => { if (configured && !user && location.protocol !== "file:") initGsi().catch(() => {}); };
-    btn.addEventListener("pointerenter", warm, { once: true });
-    btn.addEventListener("focus", warm, { once: true });
-
     $("#authClose").addEventListener("click", close);
     dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
-    $("#authSignOut").addEventListener("click", signOut);
-    $("#authRetry").addEventListener("click", renderGoogleButton);
-    $("#authPrefill").addEventListener("change", (e) => setPrefill(e.target.checked));
+    // Closing (×, Esc, backdrop) drops an unfinished edit and hides any revealed password
+    dlg.addEventListener("close", () => {
+      if (editing) { editing = false; resetForms(); render(); }
+      hidePasswords();
+    });
     // Links inside the window (e.g. "Order on WhatsApp") also close it
     dlg.addEventListener("click", (e) => { if (e.target.closest("a[href]")) close(); });
 
-    // Keep tabs in sync: signing out in one tab signs out the others
+    $("#authForm").addEventListener("submit", onSubmit);
+    $("#authUnlock").addEventListener("submit", onUnlock);
+    $("#authEdit").addEventListener("click", startEdit);
+    $("#authCancel").addEventListener("click", cancelEdit);
+    $("#authSignOut").addEventListener("click", signOut);
+    dlg.querySelectorAll("[data-auth-remove]").forEach((b) => b.addEventListener("click", removeDetails));
+    $("#authPrefill").addEventListener("change", (e) => setPrefill(e.target.checked));
+
+    // Password: "Edit" <-> "Use my email", and Show/Hide
+    $("#authPwMode").addEventListener("click", () => {
+      linked = !linked;
+      if (!linked) $(FIELDS.password).value = "";
+      fieldError($(FIELDS.password), "");
+      syncPassword();
+      if (!linked) $(FIELDS.password).focus();
+    });
+    dlg.querySelectorAll(".pw-toggle").forEach((b) => b.addEventListener("click", () => {
+      const input = $(`#${b.getAttribute("aria-controls")}`);
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      b.textContent = show ? "Hide" : "Show";
+      b.setAttribute("aria-pressed", String(show));
+    }));
+
+    // Clear a field's error as soon as it's edited; the linked password follows the email
+    dlg.addEventListener("input", (e) => {
+      if (e.target.matches(".field input")) fieldError(e.target, "");
+      if (e.target === $(FIELDS.email) && linked) syncPassword();
+    });
+    // Tidy the number once it's valid
+    $(FIELDS.phone).addEventListener("blur", (e) => {
+      const p = normalizePhone(e.target.value);
+      if (p) e.target.value = formatPhone(p);
+    });
+
+    // Keep tabs in sync: signing in/out or removing details in one tab updates the others
     window.addEventListener("storage", (e) => {
-      if (e.key !== STORE_KEY) return;
+      if (e.key !== STORE_KEY && e.key !== null) return;
       user = sanitize(store.read());
       render();
       emit();
     });
-
-    if (!configured) {
-      console.info("[KeyGuard] Google sign-in: set GOOGLE_CLIENT_ID in js/config.js to enable it.");
-    }
   }
 
   const api = {
-    get user() { return user ? { name: user.name, email: user.email, picture: user.picture } : null; },
-    // What WhatsApp messages may include: only when signed in AND the customer left pre-fill on
-    get prefillUser() { return user && user.prefill ? { name: user.name, email: user.email } : null; },
+    get user() {
+      return signedIn() ? { name: user.name, email: user.email, phone: formatPhone(user.phone) } : null;
+    },
+    // What WhatsApp messages may include: only while signed in AND pre-fill is left on
+    get prefillUser() {
+      return signedIn() && user.prefill ? { name: user.name, email: user.email, phone: formatPhone(user.phone) } : null;
+    },
     open,
     signOut,
   };
