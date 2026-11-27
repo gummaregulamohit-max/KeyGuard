@@ -35,9 +35,15 @@ window.KEYGUARD = {
   // Google Pay for Business or Paytm for Business), then set `id` to the merchant UPI ID
   // and `merchantCode` to the 4-digit MCC shown in that app/QR (the "mc=" value).
   // Leave `merchantCode` empty while using a personal ID.
+  //
+  // `id` and `payeeName` are copied from the account's own PhonePe QR (ICICI Bank XX16):
+  //   upi://pay?pa=gummaregulamohit1016@axl&pn=MOHIT KUMAR G&...
+  // PhonePe also shows this account as gummaregulamohit1016@ybl; both handles reach the same
+  // account, but the QR uses @axl. Keeping `payeeName` equal to the bank-registered name
+  // avoids "name doesn't match" warnings in some UPI apps.
   upi: {
-    id: "gummaregulamohit5342@ybl",
-    payeeName: "KeyGuard",
+    id: "gummaregulamohit1016@axl",
+    payeeName: "MOHIT KUMAR G",
     merchantCode: "",
     timerMinutes: 5,
   },
