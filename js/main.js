@@ -5,16 +5,34 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-  /* ---------- WhatsApp links ---------- */
+  /* ---------- WhatsApp links ----------
+     Every WhatsApp link keeps its base message in data-wa; the href is built from it.
+     That lets wireWhatsApp() rebuild them all when the customer signs in or out. */
+
+  // Signed in (and pre-fill left on)? Introduce the customer right after the greeting:
+  // "Hi KeyGuard, this is Asha (asha@gmail.com). I'd like to order: …"
+  function withCustomer(text) {
+    const auth = window.KeyGuardAuth;
+    const u = auth && auth.prefillUser;
+    if (!u) return text;
+    const who = u.name ? `${u.name} (${u.email})` : u.email;
+    const m = /^(Hi [^,\n]+,)\s*([\s\S]*)$/.exec(text);
+    if (!m) return `${text}\n\n— ${who}`;
+    const rest = m[2] ? m[2][0].toUpperCase() + m[2].slice(1) : "";
+    return `${m[1]} this is ${who}. ${rest}`;
+  }
+
   const waLink = (text) =>
-    `https://wa.me/${cfg.whatsappNumber}?text=${encodeURIComponent(text)}`;
+    `https://wa.me/${cfg.whatsappNumber}?text=${encodeURIComponent(withCustomer(text))}`;
+
+  function setWa(el) {
+    el.href = waLink(el.dataset.wa);
+    el.target = "_blank";
+    el.rel = "noopener";
+  }
 
   function wireWhatsApp(root = document) {
-    $$("[data-wa]", root).forEach((el) => {
-      el.href = waLink(el.dataset.wa);
-      el.target = "_blank";
-      el.rel = "noopener";
-    });
+    $$("[data-wa]", root).forEach(setWa);
   }
 
   /* ---------- Products ---------- */
@@ -73,11 +91,17 @@
                  <svg><use href="#i-qr"/></svg> Buy Now · Pay via UPI
                </button>`
             : ""}
-          <a class="btn btn-wa btn-block order" href="${waLink(orderMessage(p, plan))}" target="_blank" rel="noopener">
+          <a class="btn btn-wa btn-block order" href="#">
             <svg><use href="#i-whatsapp"/></svg> Order on WhatsApp
           </a>
         </article>`;
     }).join("");
+    // Order messages go in data-wa (set via the DOM, so no attribute escaping);
+    // wireWhatsApp() turns them into links.
+    $$(".card", grid).forEach((card) => {
+      const p = cfg.products[+card.dataset.index];
+      $(".order", card).dataset.wa = orderMessage(p, p.plans[0]);
+    });
 
     // Plan switching updates price + order link; Buy Now opens the UPI window
     grid.addEventListener("click", (e) => {
@@ -112,7 +136,9 @@
         }
         $(".media-ph span", media).textContent = plan.label;
       }
-      $(".order", card).href = waLink(orderMessage(product, plan));
+      const orderLink = $(".order", card);
+      orderLink.dataset.wa = orderMessage(product, plan);
+      setWa(orderLink);
     });
   }
 
@@ -301,14 +327,14 @@
 
     renderQr(uri);
     $("#payAppLink").href = uri;
-    $("#paySend").href = waLink(
+    $("#paySend").dataset.wa =
       `Hi ${cfg.businessName}, I've paid via UPI.\n${details}\n\n` +
-      `Attaching the payment screenshot. Please share my license key and set up remote installation.`
-    );
-    $("#payHelp").href = waLink(
+      `Attaching the payment screenshot. Please share my license key and set up remote installation.`;
+    $("#payHelp").dataset.wa =
       `Hi ${cfg.businessName}, my UPI payment showed as failed on the website, but money may have been debited.\n${details}\n\n` +
-      `Attaching the payment screenshot.`
-    );
+      `Attaching the payment screenshot.`;
+    setWa($("#paySend"));
+    setWa($("#payHelp"));
     renderOrder();
     startTimer();
   }
@@ -441,6 +467,10 @@
     });
     links.addEventListener("click", (e) => { if (e.target.closest("a")) close(); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    // Tapping anywhere else (e.g. the account button) closes the menu too
+    document.addEventListener("click", (e) => {
+      if (!links.contains(e.target) && !toggle.contains(e.target)) close();
+    });
 
     const header = $(".site-header");
     const onScroll = () => header.classList.toggle("is-scrolled", window.scrollY > 8);
@@ -471,12 +501,33 @@
     email.href = `mailto:${cfg.email}`;
   }
 
+  /* ---------- Post-purchase support handle ----------
+     Shown only where it's labeled "post-purchase support"; ordering always uses WhatsApp. */
+  function initSupportHandle() {
+    const s = cfg.postPurchaseSupport || {};
+    const handle = String(s.handle || "").trim();
+    $$("[data-support-block]").forEach((el) => { el.hidden = !handle; });
+    $$("[data-support]").forEach((a) => {
+      a.textContent = handle;
+      if (s.url) {
+        a.href = s.url;
+        a.target = "_blank";
+        a.rel = "noopener";
+      } else {
+        a.removeAttribute("href"); // plain text until a link is configured
+      }
+    });
+  }
+
   renderProducts();
   initPayment();
   initFilters();
   initTools();
   initNav();
   initFooter();
+  initSupportHandle();
   wireWhatsApp();
   initReveal();
+  // Signing in/out (js/auth.js) changes what the WhatsApp messages include
+  document.addEventListener("keyguard:auth", () => wireWhatsApp());
 })();

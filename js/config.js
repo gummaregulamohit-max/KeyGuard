@@ -4,15 +4,37 @@
    products and prices. No other file needs to change.
    ========================================================================== */
 
+// ---------- Google Sign-In (optional) ----------
+// Paste your OAuth 2.0 Client ID (type "Web application") from
+// Google Cloud Console → APIs & Services → Credentials. It looks like
+//   1234567890-abc123def456.apps.googleusercontent.com
+// In that Client ID's settings, add every address the site runs on under
+// "Authorized JavaScript origins", e.g. https://yourname.github.io and http://localhost:8080
+// While this is left as the placeholder, the Sign in button is hidden on the live site
+// (it still shows on localhost, with setup instructions).
+const GOOGLE_CLIENT_ID = "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
+
 window.KEYGUARD = {
   // WhatsApp number in international format, digits only (no +, spaces or dashes).
   // +91 99022 27238
+  // All sales and ordering go through this number.
   whatsappNumber: "919902227238",
 
   businessName: "KeyGuard",
   supportHours: "Mon–Sat, 9:00 AM – 9:00 PM IST",
   email: "support@example.com",
   currency: "₹",
+
+  googleClientId: GOOGLE_CLIENT_ID,
+
+  // Post-purchase support ONLY (help with a key someone has already bought).
+  // It's always labeled that way on the page and is never used for orders.
+  // Set `url` to the profile/chat link for this handle to make it clickable;
+  // leave `handle` empty to hide it everywhere.
+  postPurchaseSupport: {
+    handle: "@keyguardsupport",
+    url: "",
+  },
 
   // UPI "Buy Now" payments. The QR is generated with the exact plan price filled in.
   // The Buy Now button is shown on EVERY product (all brands, all plans).

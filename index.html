@@ -30,7 +30,8 @@
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 7v5l3 2"/></symbol>
-    <symbol id="i-external"viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
   </svg>
 
   <!-- ================= Header ================= -->
@@ -49,9 +50,16 @@
           <svg><use href="#i-whatsapp"/></svg> Order on WhatsApp
         </a>
       </nav>
-      <button class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks">
-        <svg><use href="#i-menu"/></svg>
-      </button>
+      <div class="nav-actions">
+        <!-- Optional Google sign-in; js/auth.js shows this once a Client ID is configured -->
+        <button type="button" class="account-btn" id="accountBtn" aria-haspopup="dialog" aria-controls="authDialog" hidden>
+          <span class="account-avatar" id="accountAvatar" aria-hidden="true"><svg><use href="#i-user"/></svg></span>
+          <span class="account-label" id="accountLabel">Sign in</span>
+        </button>
+        <button class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks">
+          <svg><use href="#i-menu"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -357,6 +365,10 @@
         <a href="#support">Remote installation</a>
         <a href="#faq">FAQ</a>
         <a href="#" data-wa="Hi KeyGuard, I need help with:">WhatsApp support</a>
+        <p class="support-line" data-support-block>
+          <a data-support>@keyguardsupport</a>
+          <span class="support-tag">Post-purchase support only</span>
+        </p>
       </div>
       <div>
         <h4>Contact</h4>
@@ -441,6 +453,7 @@
         <div class="pay-result-icon is-ok"><svg><use href="#i-check"/></svg></div>
         <h3 tabindex="-1">Payment successful</h3>
         <p>Thanks! We've received your screenshot for order <b class="pay-ref"></b>. Your licence key and installation help will arrive on WhatsApp in a few minutes.</p>
+        <p class="pay-note" data-support-block>Need help with this key later? Post-purchase support: <a data-support>@keyguardsupport</a> — quote ref <b class="pay-ref"></b>.</p>
         <button type="button" class="btn btn-ghost btn-block" id="payDone">Done</button>
       </div>
 
@@ -457,8 +470,64 @@
     </div>
   </dialog>
 
+  <!-- Account window (opened by "Sign in" in the header). Signing in is optional:
+       plans, prices and ordering are the same whether or not you sign in. -->
+  <dialog class="auth-dialog" id="authDialog" aria-labelledby="authTitle" data-state="out">
+    <div class="auth-box">
+      <div class="pay-head">
+        <div>
+          <span class="kicker">Account</span>
+          <h2 id="authTitle" tabindex="-1">Sign in to KeyGuard</h2>
+        </div>
+        <button type="button" class="pay-close" id="authClose" aria-label="Close account window">
+          <svg><use href="#i-close"/></svg>
+        </button>
+      </div>
+
+      <!-- Signed out -->
+      <div class="auth-view auth-view-out">
+        <p class="auth-lead">Optional — you can browse plans and order on WhatsApp without an account. Signing in just adds your name and email to your WhatsApp messages, so we can find your order faster.</p>
+        <!-- Google Identity Services renders its "Continue with Google" button in here (js/auth.js) -->
+        <div class="gsi-slot" id="gsiButton"></div>
+        <p class="auth-status" id="authStatus" role="status" aria-live="polite"></p>
+        <button type="button" class="pay-link" id="authRetry" hidden>Try again</button>
+        <ul class="auth-perks">
+          <li><svg><use href="#i-check"/></svg> No new password to remember</li>
+          <li><svg><use href="#i-check"/></svg> Your details stay on this device</li>
+          <li><svg><use href="#i-check"/></svg> Same plans and prices for everyone</li>
+        </ul>
+      </div>
+
+      <!-- Signed in -->
+      <div class="auth-view auth-view-in">
+        <div class="auth-profile">
+          <span class="auth-avatar" id="authAvatar" aria-hidden="true"></span>
+          <div class="auth-who">
+            <strong id="authName"></strong>
+            <span id="authEmail"></span>
+          </div>
+        </div>
+        <label class="auth-toggle">
+          <input type="checkbox" id="authPrefill" checked />
+          <span>Add my name &amp; email to WhatsApp messages <small>You'll see them in the chat and can edit them before sending.</small></span>
+        </label>
+        <a href="#" class="btn btn-wa btn-block" data-wa="Hi KeyGuard, I'd like to buy an antivirus license. Please share the best price.">
+          <svg><use href="#i-whatsapp"/></svg> Order on WhatsApp
+        </a>
+        <button type="button" class="btn btn-ghost btn-block" id="authSignOut">Sign out</button>
+      </div>
+
+      <div class="auth-support" data-support-block>
+        <svg><use href="#i-headset"/></svg>
+        <p><b>Already bought a key?</b> For installation or renewal help with an existing order, contact <a data-support>@keyguardsupport</a>.
+          <span>Post-purchase support only — new orders go through WhatsApp.</span></p>
+      </div>
+    </div>
+  </dialog>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
   <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
