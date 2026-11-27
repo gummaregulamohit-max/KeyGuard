@@ -42,8 +42,10 @@ WhatsApp messages (they can switch that off in the account window), so orders ar
    no path: e.g. `https://<your-user>.github.io` and `http://localhost:8080` for local testing.
 3. Paste the Client ID into `GOOGLE_CLIENT_ID` at the top of `js/config.js`.
 
-Until step 3 is done, the Sign in button is hidden on the live site (on localhost it shows setup
-instructions). Google sign-in doesn't work from a `file://` page — use a local server.
+The **Sign in** button is always in the top bar, next to **Order on WhatsApp** (on phones the Order
+button shrinks to a WhatsApp icon). Until step 3 is done, the window it opens shows a greyed-out
+"Continue with Google" button and says sign-in is coming soon (on localhost it shows setup instructions
+instead). Google sign-in doesn't work from a `file://` page — use a local server.
 
 How it works: `js/auth.js` loads `https://accounts.google.com/gsi/client` only when someone opens the
 Sign in window, renders Google's button with JavaScript, and decodes the returned ID token in the

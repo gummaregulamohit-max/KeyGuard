@@ -46,13 +46,14 @@
         <a href="#how">How it works</a>
         <a href="#support">Remote support</a>
         <a href="#faq">FAQ</a>
-        <a href="#" class="btn btn-wa btn-sm" data-wa="Hi KeyGuard, I'd like to buy an antivirus license.">
-          <svg><use href="#i-whatsapp"/></svg> Order on WhatsApp
-        </a>
       </nav>
+      <!-- Always in the top bar (desktop and mobile): Order on WhatsApp + Sign in -->
       <div class="nav-actions">
-        <!-- Optional Google sign-in; js/auth.js shows this once a Client ID is configured -->
-        <button type="button" class="account-btn" id="accountBtn" aria-haspopup="dialog" aria-controls="authDialog" hidden>
+        <a href="#" class="btn btn-wa btn-sm nav-order" aria-label="Order on WhatsApp" data-wa="Hi KeyGuard, I'd like to buy an antivirus license.">
+          <svg><use href="#i-whatsapp"/></svg><span class="nav-order-label">Order on WhatsApp</span>
+        </a>
+        <!-- Optional Google sign-in (js/auth.js); opens the Sign in window -->
+        <button type="button" class="account-btn" id="accountBtn" aria-haspopup="dialog" aria-controls="authDialog">
           <span class="account-avatar" id="accountAvatar" aria-hidden="true"><svg><use href="#i-user"/></svg></span>
           <span class="account-label" id="accountLabel">Sign in</span>
         </button>
