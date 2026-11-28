@@ -1,19 +1,21 @@
 /* ==========================================================================
-   KeyGuard — optional Sign in (kept in this browser only)
+   KeyGuard — optional account (kept in this browser only)
 
-   The header's "Sign in" button opens the Account window: full name, email,
-   optional WhatsApp number and a password. There is no server and no real
-   account: the profile lives in localStorage on this device.
+   The header's "Sign in" button opens the Account window with two tabs:
+   - Create Account: full name, email, WhatsApp number and a password the
+     customer chooses. Saved in localStorage on this device.
+   - Sign In: email + password, checked against the account saved here.
+     "Remember me" keeps them signed in after the browser closes; without it
+     they're signed in for this browser session only.
+   There is no server: no real account, nothing to sync between devices, and a
+   forgotten password can't be emailed. "Forgot Password?" explains that and
+   offers to remove the saved account so they can create it again.
 
    - Signing in never gates anything: plans, prices and ordering work the
      same for everyone. Once signed in, the header greets the customer and
      their details are added to WhatsApp messages (withCustomer() in main.js),
      which they can switch off.
-   - The password follows the email address as it's typed ("linked"); "Edit"
-     lets the customer choose their own. It is stored only as a salted
-     PBKDF2-SHA256 hash, never as text, and is used for one thing: signing
-     back in on this device after "Sign out" (which keeps the details).
-     "Remove my details" deletes everything.
+   - The password is stored only as a salted PBKDF2-SHA256 hash, never as text.
    - This is a convenience, not security: anyone using this browser can read
      or clear its storage.
    ========================================================================== */
@@ -21,8 +23,9 @@
   "use strict";
 
   const STORE_KEY = "keyguard.account";
+  const SESSION_KEY = "keyguard.session"; // signed in without "Remember me": this browser session only
   const PBKDF2_ITERATIONS = 150000;
-  const MIN_PASSWORD = 6;
+  const MIN_PASSWORD = 8;
 
   const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -51,7 +54,7 @@
 
   /* ---------- Password hash (Web Crypto) ----------
      crypto.subtle exists only on secure pages (https, localhost, file). Elsewhere no
-     password is kept, and "Sign out" simply removes the details. */
+     password is kept, the account just stays signed in, and "Sign out" removes it. */
   const subtle = window.crypto && window.crypto.subtle;
   const toB64 = (bytes) => btoa(String.fromCharCode(...bytes));
   const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -72,11 +75,16 @@
   const validHash = (pw) => !!pw && typeof pw === "object" && /^[A-Za-z0-9+/=]{16,}$/.test(pw.salt) &&
     /^[A-Za-z0-9+/=]{40,}$/.test(pw.hash) && Number.isInteger(pw.iter) && pw.iter >= 10000 && pw.iter <= 5e6;
 
-  /* ---------- Saved profile ---------- */
+  /* ---------- Saved account ---------- */
   const store = {
     read() { try { return JSON.parse(localStorage.getItem(STORE_KEY)); } catch { return null; } },
     write(v) { try { localStorage.setItem(STORE_KEY, JSON.stringify(v)); } catch { /* private mode etc. */ } },
     clear() { try { localStorage.removeItem(STORE_KEY); } catch { /* ignore */ } },
+  };
+  const session = {
+    get() { try { return sessionStorage.getItem(SESSION_KEY); } catch { return null; } },
+    set(v) { try { sessionStorage.setItem(SESSION_KEY, v); } catch { /* ignore */ } },
+    clear() { try { sessionStorage.removeItem(SESSION_KEY); } catch { /* ignore */ } },
   };
   function sanitize(v) {
     if (!v || typeof v !== "object") return null;
@@ -89,8 +97,9 @@
       email,
       phone: normalizePhone(v.phone) || "",
       prefill: v.prefill !== false,
-      pwLinked: v.pwLinked !== false,
       pw,
+      // Accounts from the earlier version could have the email as their password
+      pwLinked: v.pwLinked === true,
       // Without a password there's nothing to sign back in with, so never "signed out"
       signedIn: v.signedIn !== false || !pw,
     };
@@ -101,11 +110,12 @@
   let user = sanitize(raw);
   if (raw && JSON.stringify(raw) !== JSON.stringify(user)) user ? store.write(user) : store.clear();
 
-  let editing = false;    // "Edit details" form open
-  let linked = true;      // password field follows the email field
-  let busy = false;       // hashing in progress
+  let tab = "signin";   // which tab shows while signed out
+  let editing = false;  // "Edit details" open while signed in
+  let busy = false;     // hashing in progress
 
-  const signedIn = () => !!(user && user.signedIn);
+  const signedIn = () => !!(user && (user.signedIn || session.get() === user.email));
+  const viewState = () => (signedIn() ? (editing ? "edit" : "in") : tab);
 
   /* ---------- State changes ---------- */
   function emit() {
@@ -119,6 +129,7 @@
     user = next;
     editing = false;
     user ? store.write(user) : store.clear();
+    if (!user) session.clear();
     resetForms();
     render();
     emit();
@@ -126,13 +137,17 @@
 
   function signOut() {
     if (!user) return;
-    if (!user.pw) return removeDetails();
+    if (!user.pw) return removeAccount(); // nothing to sign back in with
+    session.clear();
     commit({ ...user, signedIn: false });
+    tab = "signin";
     close(); // the header now reads "Sign in"; focus returns to it
   }
 
-  function removeDetails() {
+  function removeAccount() {
     commit(null);
+    tab = "create";
+    render();
     focusTitle();
   }
 
@@ -143,132 +158,149 @@
     emit();
   }
 
-  /* ---------- Forms ---------- */
-  const FIELDS = { name: "#authFieldName", email: "#authFieldEmail", phone: "#authFieldPhone", password: "#authFieldPassword" };
-
-  function fieldError(input, msg) {
+  /* ---------- Form helpers ---------- */
+  function setError(input, msg) {
     $(`#${input.id}Err`).textContent = msg || "";
     if (msg) input.setAttribute("aria-invalid", "true");
     else input.removeAttribute("aria-invalid");
   }
-
-  // Keep the password field in step with "linked" (follows the email) / custom
-  function syncPassword() {
-    const pw = $(FIELDS.password);
-    const keepsOld = editing && user && user.pw && !user.pwLinked;
-    pw.readOnly = linked;
-    if (linked) pw.value = str($(FIELDS.email).value);
-    pw.placeholder = linked ? "Same as your email address" : keepsOld ? "Leave blank to keep it" : "";
-    $("#authPwMode").textContent = linked ? "Edit" : "Use my email";
-    $("#authPwMode").setAttribute("aria-label", linked ? "Choose a different password" : "Use my email address as the password");
-    $("#authFieldPasswordHint").textContent = linked
-      ? "Matches your email address and updates with it."
-      : keepsOld ? `Leave blank to keep your current password, or enter a new one (at least ${MIN_PASSWORD} characters).`
-      : `At least ${MIN_PASSWORD} characters.`;
+  // Shows each message under its field; focuses the first problem. Returns true when all are fine.
+  function showErrors(pairs) {
+    let first = null;
+    for (const [input, msg] of pairs) {
+      setError(input, msg);
+      if (msg && !first) first = input;
+    }
+    if (first) first.focus();
+    return !first;
   }
-
-  function hidePasswords(root = document) {
-    root.querySelectorAll(".pw-toggle").forEach((b) => {
+  function hidePasswords() {
+    document.querySelectorAll("#authDialog .pw-toggle").forEach((b) => {
       $(`#${b.getAttribute("aria-controls")}`).type = "password";
-      b.textContent = "Show";
       b.setAttribute("aria-pressed", "false");
+      b.setAttribute("aria-label", "Show password");
     });
   }
+  function showForgot(open) {
+    const box = $("#authForgotBox");
+    if (!box) return;
+    box.hidden = !open;
+    $("#authForgot").setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    $("#authForgotText").textContent = user
+      ? `Your password is saved only on this device, so it can't be emailed to you. To start again, remove the account saved here (${user.email}) and create a new one.`
+      : "There's no account saved on this device yet, so there's nothing to reset. Use Create Account to make one.";
+    $("#authForgotRemove").hidden = !user;
+  }
 
-  // Empty form for a new visitor, or filled in from `from` for "Edit details"
+  // Empty forms; with `from`, the Create form is filled in for "Edit details"
   function resetForms(from) {
-    const form = $("#authForm");
-    if (!form) return;
-    form.reset();
-    Object.values(FIELDS).forEach((sel) => fieldError($(sel), ""));
+    const signinForm = $("#authSignin");
+    if (!signinForm) return;
+    signinForm.reset();
+    $("#authCreate").reset();
+    document.querySelectorAll("#authDialog .input-wrap input").forEach((i) => setError(i, ""));
+    if (user && !signedIn()) $("#authSigninEmail").value = user.email; // returning customer
     if (from) {
-      $(FIELDS.name).value = from.name;
-      $(FIELDS.email).value = from.email;
-      $(FIELDS.phone).value = formatPhone(from.phone);
+      $("#authCreateName").value = from.name;
+      $("#authCreateEmail").value = from.email;
+      $("#authCreatePhone").value = formatPhone(from.phone);
     }
-    linked = from ? from.pwLinked || !from.pw : true;
-    $(FIELDS.password).value = "";
-    syncPassword();
-    $("#authSave").textContent = from ? "Save changes" : "Sign in";
-
-    $("#authUnlock").reset();
-    fieldError($("#authUnlockPassword"), "");
+    showForgot(false);
     hidePasswords();
   }
 
-  async function onSubmit(e) {
+  /* ---------- Sign In ---------- */
+  async function onSignIn(e) {
     e.preventDefault();
     if (busy) return;
-    syncPassword();
-    const name = cleanName($(FIELDS.name).value);
-    const email = cleanEmail($(FIELDS.email).value);
-    const phone = normalizePhone($(FIELDS.phone).value);
-    const password = $(FIELDS.password).value;
-    const keepsOld = editing && user && user.pw && !user.pwLinked;
-    const errors = {
-      name: name ? "" : "Please enter your full name.",
-      email: !email ? "Please enter your email address." : validEmail(email) ? "" : "That email address doesn't look right.",
-      phone: phone === null ? "Enter a 10-digit mobile number, or + and your country code." : "",
-      password: linked ? ""
-        : !password ? (keepsOld ? "" : `Choose a password (at least ${MIN_PASSWORD} characters), or tap “Use my email”.`)
-        : password.length < MIN_PASSWORD ? `Use at least ${MIN_PASSWORD} characters.` : "",
-    };
-    let firstBad = null;
-    for (const [k, sel] of Object.entries(FIELDS)) {
-      fieldError($(sel), errors[k]);
-      if (errors[k] && !firstBad) firstBad = $(sel);
+    const emailEl = $("#authSigninEmail");
+    const pwEl = $("#authSigninPassword");
+    const email = cleanEmail(emailEl.value);
+    const password = pwEl.value;
+    const ok = showErrors([
+      [emailEl, !email ? "Please enter your email address." : validEmail(email) ? "" : "That email address doesn't look right."],
+      [pwEl, password ? "" : "Please enter your password."],
+    ]);
+    if (!ok) return;
+    if (!user || user.email !== email || !user.pw) {
+      showErrors([[emailEl, "There's no account with this email on this device. Use Create Account to make one."]]);
+      return;
     }
-    if (firstBad) return firstBad.focus();
-
     busy = true;
-    $("#authSave").disabled = true;
+    $("#authSigninBtn").disabled = true;
     try {
-      // Linked: the password IS the (lower-cased) email. Custom and left blank while editing: keep it.
-      const pw = linked ? await hashPassword(email) : password ? await hashPassword(password) : user.pw;
-      commit(sanitize({ name, email, phone, prefill: editing && user ? user.prefill : true, pwLinked: linked, pw, signedIn: true }));
+      // An account from the earlier version may use its email as the password: ignore case for that one
+      const match = await checkPassword(user.pwLinked ? cleanEmail(password) : password, user.pw);
+      if (!match) {
+        showErrors([[pwEl, "Incorrect password. Try again, or use Forgot Password?"]]);
+        pwEl.select();
+        return;
+      }
+      const remember = $("#authRemember").checked;
+      if (remember) session.clear();
+      else session.set(user.email);
+      commit({ ...user, signedIn: remember });
       focusTitle();
     } catch {
-      fieldError($(FIELDS.password), "Couldn't save on this browser. Please try again.");
+      showErrors([[pwEl, "Couldn't check the password on this browser. Please try again."]]);
     } finally {
       busy = false;
-      $("#authSave").disabled = false;
+      $("#authSigninBtn").disabled = false;
     }
   }
 
-  async function onUnlock(e) {
+  /* ---------- Create Account / Edit details ---------- */
+  async function onCreate(e) {
     e.preventDefault();
-    if (busy || !user) return;
-    const input = $("#authUnlockPassword");
-    if (!input.value) {
-      fieldError(input, "Enter your password.");
-      return input.focus();
-    }
+    if (busy) return;
+    const nameEl = $("#authCreateName"), emailEl = $("#authCreateEmail"), phoneEl = $("#authCreatePhone"), pwEl = $("#authCreatePassword");
+    const name = cleanName(nameEl.value);
+    const email = cleanEmail(emailEl.value);
+    const phone = normalizePhone(phoneEl.value);
+    const password = pwEl.value;
+    const edit = editing && user;
+    // Editing an old account whose password was its email: changing the email needs a new password
+    const needsNewPw = !edit || (user.pwLinked && email !== user.email) || !user.pw;
+    const ok = showErrors([
+      [nameEl, name ? "" : "Please enter your full name."],
+      [emailEl, !email ? "Please enter your email address."
+        : !validEmail(email) ? "That email address doesn't look right."
+        : !edit && user && user.email === email && user.pw ? "An account with this email is already saved on this device. Use Sign In instead."
+        : ""],
+      [phoneEl, !str(phoneEl.value) ? "Please enter your WhatsApp mobile number."
+        : phone === null ? "Enter a 10-digit mobile number, or + and your country code." : ""],
+      [pwEl, password ? (password.length < MIN_PASSWORD ? `Use at least ${MIN_PASSWORD} characters.` : "")
+        : needsNewPw ? (edit ? "Please choose a new password." : `Please create a password (at least ${MIN_PASSWORD} characters).`) : ""],
+    ]);
+    if (!ok) return;
+
     busy = true;
-    $("#authUnlockBtn").disabled = true;
+    $("#authCreateBtn").disabled = true;
     try {
-      // A linked password is the email, so ignore case and stray spaces for it
-      const ok = await checkPassword(user.pwLinked ? cleanEmail(input.value) : input.value, user.pw);
-      if (ok) {
-        commit({ ...user, signedIn: true });
-        focusTitle();
-      } else {
-        fieldError(input, "That password doesn't match.");
-        input.select();
-      }
+      const pw = password ? await hashPassword(password) : user.pw; // blank while editing: keep it
+      session.clear();
+      commit(sanitize({
+        name, email, phone, pw,
+        prefill: edit ? user.prefill : true,
+        pwLinked: password ? false : edit ? user.pwLinked : false,
+        signedIn: true,
+      }));
+      focusTitle();
     } catch {
-      fieldError(input, "Couldn't check the password on this browser. Please try again.");
+      showErrors([[pwEl, "Couldn't save on this browser. Please try again."]]);
     } finally {
       busy = false;
-      $("#authUnlockBtn").disabled = false;
+      $("#authCreateBtn").disabled = false;
     }
   }
 
   function startEdit() {
-    if (!user) return;
+    if (!signedIn()) return;
     editing = true;
     resetForms(user);
     render();
-    $(FIELDS.name).focus();
+    $("#authCreateName").focus();
   }
 
   function cancelEdit() {
@@ -276,6 +308,14 @@
     resetForms();
     render();
     $("#authEdit").focus();
+  }
+
+  function setTab(next, focusTab) {
+    if (signedIn() || tab === next) return;
+    tab = next;
+    resetForms();
+    render();
+    if (focusTab) $(next === "signin" ? "#authTabSignin" : "#authTabCreate").focus();
   }
 
   /* ---------- Rendering ---------- */
@@ -288,10 +328,16 @@
     else el.innerHTML = '<svg><use href="#i-user"/></svg>';
   }
 
+  const COPY = {
+    signin: ["Welcome Back", "Sign in to continue to your account"],
+    create: ["Create Your Account", "Sign up to continue to your account"],
+    edit: ["Edit Your Details", "Update the details saved on this device"],
+  };
+
   function render() {
+    const on = signedIn();
     const btn = $("#accountBtn");
     if (btn) {
-      const on = signedIn();
       btn.classList.toggle("is-signed-in", on);
       btn.setAttribute("aria-label", on ? `Your account: ${user.name}` : "Sign in");
       $("#accountLabel").textContent = on ? `Hi, ${firstName(user)}` : "Sign in";
@@ -300,21 +346,28 @@
 
     const dlg = $("#authDialog");
     if (!dlg) return;
-    if (!signedIn()) editing = false;
-    const state = !user ? "out" : !user.signedIn ? "locked" : editing ? "edit" : "in";
+    if (!on) editing = false;
+    const state = viewState();
     dlg.dataset.state = state;
-    $("#authTitle").textContent =
-      state === "out" ? "Sign in to KeyGuard"
-      : state === "locked" ? `Welcome back, ${firstName(user)}`
-      : state === "edit" ? "Edit your details"
-      : `Hi, ${firstName(user)}`;
+    const [title, sub] = state === "in" ? [`Hi, ${firstName(user)}`, "You're signed in on this device"] : COPY[state];
+    $("#authTitle").textContent = title;
+    $("#authSub").textContent = sub;
 
-    if (state === "locked") {
-      paintAvatar($("#authLockAvatar"), user);
-      $("#authLockName").textContent = user.name;
-      $("#authLockEmail").textContent = user.email;
-      $("#authLockUser").value = user.email;
+    for (const t of dlg.querySelectorAll(".auth-tab")) {
+      const selected = t.dataset.tab === state;
+      t.setAttribute("aria-selected", String(selected));
+      t.tabIndex = selected ? 0 : -1;
     }
+
+    // Create / Edit form wording
+    const edit = state === "edit";
+    $("#authCreateBtnText").textContent = edit ? "Save Changes" : "Create Account";
+    $("#authCreatePasswordLabel").textContent = edit ? "New Password" : "Password";
+    $("#authCreatePassword").placeholder = edit ? "Leave blank to keep your current password" : "Create a secure password";
+    const note = $("#authReplaceNote");
+    note.hidden = !(state === "create" && user);
+    if (user) note.textContent = `Creating an account replaces the one saved on this device (${user.email}).`;
+
     if (state === "in") {
       paintAvatar($("#authAvatar"), user);
       $("#authName").textContent = user.name;
@@ -329,10 +382,14 @@
   function open() {
     const dlg = $("#authDialog");
     if (!dlg) return;
+    if (!signedIn()) tab = "signin"; // opens on "Welcome Back"
+    resetForms();
     render();
     if (typeof dlg.showModal === "function") dlg.showModal();
     else dlg.setAttribute("open", "");
-    if (user && !user.signedIn) $("#authUnlockPassword").focus();
+    // Returning customer: their email is filled in, so start at the password
+    if (!signedIn() && user) $("#authSigninPassword").focus();
+    else $("#authTitle").focus();
   }
 
   function close() {
@@ -345,57 +402,52 @@
   function init() {
     const btn = $("#accountBtn");
     const dlg = $("#authDialog");
-    resetForms();
     render();
     if (!btn || !dlg) return;
 
     btn.addEventListener("click", open);
     $("#authClose").addEventListener("click", close);
     dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
-    // Closing (×, Esc, backdrop) drops an unfinished edit and hides any revealed password
-    dlg.addEventListener("close", () => {
-      if (editing) { editing = false; resetForms(); render(); }
-      hidePasswords();
-    });
+    // Closing (×, Esc, backdrop) drops an unfinished edit and anything typed
+    dlg.addEventListener("close", () => { editing = false; resetForms(); render(); });
     // Links inside the window (e.g. "Order on WhatsApp") also close it
     dlg.addEventListener("click", (e) => { if (e.target.closest("a[href]")) close(); });
 
-    $("#authForm").addEventListener("submit", onSubmit);
-    $("#authUnlock").addEventListener("submit", onUnlock);
+    // Tabs and the "Create Account" / "Sign In" links under the forms (focus lands on the new tab)
+    dlg.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab, true)));
+    $(".auth-tabs").addEventListener("keydown", (e) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+      e.preventDefault();
+      setTab(e.key === "Home" ? "signin" : e.key === "End" ? "create" : tab === "signin" ? "create" : "signin", true);
+    });
+
+    $("#authSignin").addEventListener("submit", onSignIn);
+    $("#authCreate").addEventListener("submit", onCreate);
+    $("#authForgot").addEventListener("click", () => showForgot($("#authForgotBox").hidden));
+    $("#authForgotClose").addEventListener("click", () => { showForgot(false); $("#authForgot").focus(); });
+    $("#authForgotRemove").addEventListener("click", () => { removeAccount(); $("#authCreateName").focus(); });
     $("#authEdit").addEventListener("click", startEdit);
     $("#authCancel").addEventListener("click", cancelEdit);
     $("#authSignOut").addEventListener("click", signOut);
-    dlg.querySelectorAll("[data-auth-remove]").forEach((b) => b.addEventListener("click", removeDetails));
+    $("#authRemove").addEventListener("click", removeAccount);
     $("#authPrefill").addEventListener("change", (e) => setPrefill(e.target.checked));
 
-    // Password: "Edit" <-> "Use my email", and Show/Hide
-    $("#authPwMode").addEventListener("click", () => {
-      linked = !linked;
-      if (!linked) $(FIELDS.password).value = "";
-      fieldError($(FIELDS.password), "");
-      syncPassword();
-      if (!linked) $(FIELDS.password).focus();
-    });
+    // Show/hide password (the eye)
     dlg.querySelectorAll(".pw-toggle").forEach((b) => b.addEventListener("click", () => {
       const input = $(`#${b.getAttribute("aria-controls")}`);
       const show = input.type === "password";
       input.type = show ? "text" : "password";
-      b.textContent = show ? "Hide" : "Show";
       b.setAttribute("aria-pressed", String(show));
+      b.setAttribute("aria-label", show ? "Hide password" : "Show password");
     }));
-
-    // Clear a field's error as soon as it's edited; the linked password follows the email
-    dlg.addEventListener("input", (e) => {
-      if (e.target.matches(".field input")) fieldError(e.target, "");
-      if (e.target === $(FIELDS.email) && linked) syncPassword();
-    });
-    // Tidy the number once it's valid
-    $(FIELDS.phone).addEventListener("blur", (e) => {
+    // Clear a field's error as soon as it's edited; tidy the number once it's valid
+    dlg.addEventListener("input", (e) => { if (e.target.matches(".input-wrap input")) setError(e.target, ""); });
+    $("#authCreatePhone").addEventListener("blur", (e) => {
       const p = normalizePhone(e.target.value);
       if (p) e.target.value = formatPhone(p);
     });
 
-    // Keep tabs in sync: signing in/out or removing details in one tab updates the others
+    // Keep tabs in sync: signing in/out or removing the account in one tab updates the others
     window.addEventListener("storage", (e) => {
       if (e.key !== STORE_KEY && e.key !== null) return;
       user = sanitize(store.read());

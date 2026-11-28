@@ -32,29 +32,32 @@ To add a WhatsApp button anywhere in the HTML, give a link a `data-wa` attribute
 ## Sign in (optional)
 
 The **Sign in** button sits in the top bar next to **Order on WhatsApp** (on phones the Order button
-shrinks to a WhatsApp icon). It opens the Account window: **Full name**, **Email address**,
-**WhatsApp mobile number** (optional) and **Password**.
+shrinks to a WhatsApp icon). It opens the Account window — a white card with green buttons and two
+tabs:
 
-- **Nothing is gated** — plans, prices and ordering are the same for everyone.
-- Once signed in, the header greets the customer ("Hi, Mohit") and their name, email and number are
-  added to the WhatsApp messages, so orders are easier to match. They can switch that off, or
-  **Edit details**, from the same window.
-- **Password:** it matches the email address automatically and follows it as it's typed. **Edit**
-  lets the customer choose their own (6+ characters); **Use my email** links it back. It's needed for
-  one thing: signing back in on that device after **Sign out**, which keeps the details.
-  **Remove my details** deletes them.
-- A bare 10-digit number is treated as Indian (+91); other countries need the `+` and country code.
-- The example values shown in the empty fields are placeholders in the Account window in
-  `index.html`; visitors type their own.
+- **Sign In** (shown first, "Welcome Back"): email and password. **Remember me** keeps the customer
+  signed in after the browser closes; without it they're signed in until the browser closes.
+  **Forgot Password?** explains that passwords can't be emailed (there's no server) and offers to
+  remove the account saved on that device so they can create it again.
+- **Create Account**: full name, email, WhatsApp mobile number and a password they choose
+  (8+ characters). A bare 10-digit number is treated as Indian (+91); other countries need the `+`
+  and country code. A device holds one account; creating another replaces it (the form says so).
+
+Once signed in:
+
+- **Nothing is gated** — plans, prices and ordering are the same for everyone, signed in or not.
+- The header greets the customer ("Hi, Mohit") and their name, email and number are added to the
+  WhatsApp messages, so orders are easier to match. They can switch that off, **Edit details**
+  (leave the password blank to keep it), **Sign out** (the account stays saved for next time) or
+  remove the account from the device.
 
 How it works: everything is kept in `localStorage` in that browser only — there is no server and no
 real account. The password is never stored as text, only as a salted PBKDF2-SHA256 hash. Hashing
 needs an https page (GitHub Pages is https; `localhost` works too). On a plain-http host the password
-isn't kept, and **Sign out** simply removes the details.
+isn't kept, and **Sign out** simply removes the account.
 
-> This is a convenience, not security. Anyone using that browser can read or clear its storage, and a
-> password that equals the email address can be guessed by anyone who knows the email. Real accounts
-> (signing in on another device, protecting order history) need a server.
+> This is a convenience, not security: anyone using that browser can read or clear its storage.
+> Real accounts (signing in on another device, password reset by email, order history) need a server.
 
 ## Keyguard.html (standalone version)
 

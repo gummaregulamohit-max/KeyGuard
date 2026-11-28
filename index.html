@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="images/brand/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -32,6 +32,14 @@
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 7v5l3 2"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 21a8 8 0 0 1 16 0"/></symbol>
     <symbol id="i-external" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <!-- Sign in window -->
+    <symbol id="i-login" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l4-4-4-4M14 12H4"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m3.5 6.5 8.5 6 8.5-6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 18h.01"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M10.6 6.1A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-2.2 2.9M6.6 7.6C4 9.3 2.5 12 2.5 12S6 18 12 18c1.8 0 3.4-.5 4.7-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
   </svg>
 
   <!-- ================= Header ================= -->
@@ -471,91 +479,121 @@
     </div>
   </dialog>
 
-  <!-- Account window (opened by "Sign in" in the header). Optional: plans, prices and
-       ordering are the same for everyone. Everything is kept in this browser only (js/auth.js).
-       The example values below are placeholders; visitors type their own. -->
-  <dialog class="auth-dialog" id="authDialog" aria-labelledby="authTitle" data-state="out">
+  <!-- Account window (opened by "Sign in" in the header): Sign In / Create Account tabs, a light
+       card as designed. Optional — plans, prices and ordering are the same for everyone.
+       The account is kept in this browser only (js/auth.js). -->
+  <dialog class="auth-dialog" id="authDialog" aria-labelledby="authTitle" aria-describedby="authSub" data-state="signin">
     <div class="auth-box">
-      <div class="pay-head">
-        <div>
-          <span class="kicker">Account</span>
-          <h2 id="authTitle" tabindex="-1">Sign in to KeyGuard</h2>
-        </div>
-        <button type="button" class="pay-close" id="authClose" aria-label="Close account window">
-          <svg><use href="#i-close"/></svg>
+      <button type="button" class="auth-close" id="authClose" aria-label="Close">
+        <svg><use href="#i-close"/></svg>
+      </button>
+
+      <div class="auth-tabs" role="tablist" aria-label="Sign in or create an account">
+        <button type="button" class="auth-tab" role="tab" id="authTabSignin" aria-controls="authSignin" aria-selected="true" data-tab="signin">
+          <svg aria-hidden="true"><use href="#i-login"/></svg> Sign In
+        </button>
+        <button type="button" class="auth-tab" role="tab" id="authTabCreate" aria-controls="authCreate" aria-selected="false" tabindex="-1" data-tab="create">
+          <svg aria-hidden="true"><use href="#i-user"/></svg> Create Account
         </button>
       </div>
 
-      <!-- New profile (state "out") and "Edit details" (state "edit") -->
-      <form class="auth-form" id="authForm" novalidate>
-        <p class="auth-lead auth-new-only">Optional — plans, prices and ordering are the same for everyone. Signing in just adds your name, email and WhatsApp number to your order messages, so we can find your order faster.</p>
-        <div class="field">
-          <label for="authFieldName">Full name</label>
-          <input id="authFieldName" name="name" type="text" autocomplete="name" maxlength="80" required placeholder="Mohit Kumar G" aria-describedby="authFieldNameErr" />
-          <p class="field-error" id="authFieldNameErr"></p>
-        </div>
-        <div class="field">
-          <label for="authFieldEmail">Email address</label>
-          <input id="authFieldEmail" name="email" type="email" autocomplete="email" maxlength="254" autocapitalize="off" spellcheck="false" required placeholder="gmohitkumar.6629@gmail.com" aria-describedby="authFieldEmailErr" />
-          <p class="field-error" id="authFieldEmailErr"></p>
-        </div>
-        <div class="field">
-          <label for="authFieldPhone">WhatsApp mobile number <small>(optional)</small></label>
-          <input id="authFieldPhone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="7892641875" aria-describedby="authFieldPhoneHint authFieldPhoneErr" />
-          <p class="field-hint" id="authFieldPhoneHint">10-digit Indian number, or start with + and your country code.</p>
-          <p class="field-error" id="authFieldPhoneErr"></p>
-        </div>
-        <div class="field">
-          <div class="field-label-row">
-            <label for="authFieldPassword">Password</label>
-            <!-- "Edit" unlinks the password from the email; "Use my email" links it again -->
-            <button type="button" class="field-action" id="authPwMode" aria-controls="authFieldPassword">Edit</button>
+      <div class="auth-heading">
+        <h2 class="auth-title" id="authTitle" tabindex="-1">Welcome Back</h2>
+        <p class="auth-sub" id="authSub">Sign in to continue to your account</p>
+      </div>
+
+      <!-- Sign In -->
+      <form class="auth-panel auth-signin" id="authSignin" role="tabpanel" aria-labelledby="authTabSignin" novalidate>
+        <div class="auth-field">
+          <label for="authSigninEmail">Email Address <span class="req" aria-hidden="true">*</span></label>
+          <div class="input-wrap">
+            <svg aria-hidden="true"><use href="#i-mail"/></svg>
+            <input id="authSigninEmail" name="email" type="email" autocomplete="username" maxlength="254" autocapitalize="off" spellcheck="false" required placeholder="Enter your email address" aria-describedby="authSigninEmailErr" />
           </div>
-          <div class="pw-wrap">
-            <input id="authFieldPassword" name="password" type="password" autocomplete="new-password" maxlength="128" autocapitalize="off" spellcheck="false" placeholder="Same as your email address" aria-describedby="authFieldPasswordHint authFieldPasswordErr" />
-            <button type="button" class="pw-toggle" aria-controls="authFieldPassword" aria-pressed="false">Show</button>
-          </div>
-          <p class="field-hint" id="authFieldPasswordHint"></p>
-          <p class="field-error" id="authFieldPasswordErr"></p>
+          <p class="field-error" id="authSigninEmailErr"></p>
         </div>
-        <button type="submit" class="btn btn-accent btn-block" id="authSave">Sign in</button>
-        <button type="button" class="pay-link auth-edit-only" id="authCancel">Cancel</button>
-        <p class="auth-form-note">Kept only in this browser. Nothing is sent to us until you message us on WhatsApp.</p>
+        <div class="auth-field">
+          <label for="authSigninPassword">Password <span class="req" aria-hidden="true">*</span></label>
+          <div class="input-wrap has-toggle">
+            <svg aria-hidden="true"><use href="#i-lock"/></svg>
+            <input id="authSigninPassword" name="password" type="password" autocomplete="current-password" maxlength="128" autocapitalize="off" spellcheck="false" required placeholder="Enter your password" aria-describedby="authSigninPasswordErr" />
+            <button type="button" class="pw-toggle" aria-controls="authSigninPassword" aria-pressed="false" aria-label="Show password">
+              <svg class="ic-show" aria-hidden="true"><use href="#i-eye"/></svg><svg class="ic-hide" aria-hidden="true"><use href="#i-eye-off"/></svg>
+            </button>
+          </div>
+          <p class="field-error" id="authSigninPasswordErr"></p>
+        </div>
+        <div class="auth-row">
+          <label class="auth-check"><input type="checkbox" id="authRemember" checked /> Remember me</label>
+          <button type="button" class="auth-link" id="authForgot" aria-expanded="false" aria-controls="authForgotBox">Forgot Password?</button>
+        </div>
+        <!-- No server, so a password can't be emailed: the only reset is starting over on this device -->
+        <div class="auth-forgot" id="authForgotBox" hidden>
+          <p id="authForgotText"></p>
+          <div class="auth-forgot-actions">
+            <button type="button" class="auth-btn-outline is-danger" id="authForgotRemove">Remove saved account</button>
+            <button type="button" class="auth-btn-outline" id="authForgotClose">Keep it</button>
+          </div>
+        </div>
+        <button type="submit" class="auth-submit" id="authSigninBtn">
+          <svg aria-hidden="true"><use href="#i-user"/></svg><span>Sign In</span><svg aria-hidden="true"><use href="#i-arrow-right"/></svg>
+        </button>
+        <p class="auth-switch">Don't have an account? <button type="button" class="auth-link" data-tab="create">Create Account</button></p>
       </form>
 
-      <!-- Signed out but details still saved on this device: sign back in with the password -->
-      <form class="auth-view auth-view-locked" id="authUnlock" novalidate>
-        <p class="auth-lead">Enter your password to use your saved details again.</p>
-        <div class="auth-profile">
-          <span class="auth-avatar" id="authLockAvatar" aria-hidden="true"></span>
-          <div class="auth-who">
-            <strong id="authLockName"></strong>
-            <span id="authLockEmail"></span>
+      <!-- Create Account (also used for "Edit details" once signed in) -->
+      <form class="auth-panel auth-create" id="authCreate" role="tabpanel" aria-labelledby="authTabCreate" novalidate>
+        <p class="auth-note" id="authReplaceNote" hidden></p>
+        <div class="auth-field">
+          <label for="authCreateName">Full Name <span class="req" aria-hidden="true">*</span></label>
+          <div class="input-wrap">
+            <svg aria-hidden="true"><use href="#i-user"/></svg>
+            <input id="authCreateName" name="name" type="text" autocomplete="name" maxlength="80" required placeholder="Enter your full name" aria-describedby="authCreateNameErr" />
           </div>
+          <p class="field-error" id="authCreateNameErr"></p>
         </div>
-        <!-- Lets password managers pair the saved password with this email -->
-        <input type="text" class="sr-only" id="authLockUser" autocomplete="username" tabindex="-1" aria-hidden="true" readonly />
-        <div class="field">
-          <label for="authUnlockPassword">Password</label>
-          <div class="pw-wrap">
-            <input id="authUnlockPassword" name="password" type="password" autocomplete="current-password" maxlength="128" autocapitalize="off" spellcheck="false" required aria-describedby="authUnlockPasswordErr" />
-            <button type="button" class="pw-toggle" aria-controls="authUnlockPassword" aria-pressed="false">Show</button>
+        <div class="auth-field">
+          <label for="authCreateEmail">Email Address <span class="req" aria-hidden="true">*</span></label>
+          <div class="input-wrap">
+            <svg aria-hidden="true"><use href="#i-mail"/></svg>
+            <input id="authCreateEmail" name="email" type="email" autocomplete="email" maxlength="254" autocapitalize="off" spellcheck="false" required placeholder="Enter your email address" aria-describedby="authCreateEmailErr" />
           </div>
-          <p class="field-error" id="authUnlockPasswordErr"></p>
+          <p class="field-error" id="authCreateEmailErr"></p>
         </div>
-        <button type="submit" class="btn btn-accent btn-block" id="authUnlockBtn">Sign in</button>
-        <p class="auth-form-note">Forgot it, or not you? <button type="button" class="pay-link" data-auth-remove>Remove these details</button></p>
+        <div class="auth-field">
+          <label for="authCreatePhone">WhatsApp Mobile Number <span class="req" aria-hidden="true">*</span></label>
+          <div class="input-wrap">
+            <svg aria-hidden="true"><use href="#i-phone"/></svg>
+            <input id="authCreatePhone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" required placeholder="Enter 10-digit mobile number" aria-describedby="authCreatePhoneErr" />
+          </div>
+          <p class="field-error" id="authCreatePhoneErr"></p>
+        </div>
+        <div class="auth-field">
+          <label for="authCreatePassword"><span id="authCreatePasswordLabel">Password</span> <span class="req auth-new-only" aria-hidden="true">*</span></label>
+          <div class="input-wrap has-toggle">
+            <svg aria-hidden="true"><use href="#i-lock"/></svg>
+            <input id="authCreatePassword" name="password" type="password" autocomplete="new-password" maxlength="128" autocapitalize="off" spellcheck="false" placeholder="Create a secure password" aria-describedby="authCreatePasswordErr" />
+            <button type="button" class="pw-toggle" aria-controls="authCreatePassword" aria-pressed="false" aria-label="Show password">
+              <svg class="ic-show" aria-hidden="true"><use href="#i-eye"/></svg><svg class="ic-hide" aria-hidden="true"><use href="#i-eye-off"/></svg>
+            </button>
+          </div>
+          <p class="field-error" id="authCreatePasswordErr"></p>
+        </div>
+        <button type="submit" class="auth-submit" id="authCreateBtn">
+          <svg aria-hidden="true"><use href="#i-user"/></svg><span id="authCreateBtnText">Create Account</span><svg aria-hidden="true"><use href="#i-arrow-right"/></svg>
+        </button>
+        <button type="button" class="auth-link auth-cancel auth-edit-only" id="authCancel">Cancel</button>
+        <p class="auth-switch auth-new-only">Already have an account? <button type="button" class="auth-link" data-tab="signin">Sign In</button></p>
       </form>
 
       <!-- Signed in -->
-      <div class="auth-view auth-view-in">
+      <div class="auth-panel auth-account">
         <div class="auth-profile">
           <span class="auth-avatar" id="authAvatar" aria-hidden="true"></span>
           <div class="auth-who">
             <strong id="authName"></strong>
             <span id="authEmail"></span>
             <span id="authPhone" hidden></span>
-            <span class="auth-source">Saved on this device</span>
           </div>
         </div>
         <label class="auth-toggle">
@@ -566,17 +604,16 @@
           <svg><use href="#i-whatsapp"/></svg> Order on WhatsApp
         </a>
         <div class="auth-actions">
-          <button type="button" class="btn btn-ghost" id="authEdit">Edit details</button>
-          <button type="button" class="btn btn-ghost" id="authSignOut">Sign out</button>
+          <button type="button" class="auth-btn-outline" id="authEdit">Edit details</button>
+          <button type="button" class="auth-btn-outline" id="authSignOut">Sign out</button>
         </div>
-        <p class="auth-form-note">Signing out keeps your details here for next time. On a shared computer? <button type="button" class="pay-link" data-auth-remove>Remove my details</button></p>
+        <p class="auth-switch auth-small">On a shared computer? <button type="button" class="auth-link" id="authRemove">Remove my account from this device</button></p>
       </div>
 
-      <div class="auth-support" data-support-block>
-        <svg><use href="#i-headset"/></svg>
-        <p><b>Already bought a key?</b> For installation or renewal help with an existing order, contact <a data-support>@keyguardsupport</a>.
-          <span>Post-purchase support only — new orders go through WhatsApp.</span></p>
-      </div>
+      <p class="auth-support" data-support-block>
+        <b>Already bought a key?</b> Post-purchase support: <a data-support>@keyguardsupport</a>.
+        <span>Post-purchase support only — new orders go through WhatsApp.</span>
+      </p>
     </div>
   </dialog>
 
