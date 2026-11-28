@@ -32,8 +32,7 @@ To add a WhatsApp button anywhere in the HTML, give a link a `data-wa` attribute
 ## Sign in (optional)
 
 The **Sign in** button sits in the top bar next to **Order on WhatsApp** (on phones the Order button
-shrinks to a WhatsApp icon). It opens the Account window — a white card with green buttons and two
-tabs:
+shrinks to a WhatsApp icon). It opens the Account window, in the site’s dark theme, with two tabs:
 
 - **Sign In** (shown first, "Welcome Back"): email and password. **Remember me** keeps the customer
   signed in after the browser closes; without it they're signed in until the browser closes.
