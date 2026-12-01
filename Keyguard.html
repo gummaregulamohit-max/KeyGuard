@@ -120,9 +120,8 @@ kbd {
 .nav-links { display: flex; align-items: center; gap: 28px; margin-left: auto; margin-right: 12px; }
 .nav-links a:not(.btn) { color: var(--muted); font-weight: 500; font-size: .95rem; white-space: nowrap; }
 .nav-links a:not(.btn):hover { color: var(--text); text-decoration: none; }
-/* Top-bar actions, always visible: Order on WhatsApp, Sign in, (menu on smaller screens) */
+/* Top-bar actions, always visible: Sign in, (menu on smaller screens) */
 .nav-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.nav-order { height: 40px; }
 .nav-toggle { display: none; background: none; border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
 .nav-toggle svg { width: 22px; height: 22px; }
 
@@ -142,7 +141,7 @@ kbd {
 .account-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .account-label { max-width: 13ch; overflow: hidden; text-overflow: ellipsis; } /* "Hi, Mohit" */
 
-/* Below 1000px the section links move into the menu; Order + Sign in stay in the bar */
+/* Below 1000px the section links move into the menu; Sign in stays in the bar */
 @media (max-width: 999px) {
   .nav-toggle { display: block; }
   .nav-links {
@@ -156,14 +155,10 @@ kbd {
   }
   .nav-links.is-open { transform: none; opacity: 1; visibility: visible; }
   .nav-links a:not(.btn) { padding: 12px 4px; border-bottom: 1px solid var(--border); }
-  .nav-links .btn { margin-top: 12px; } /* old Keyguard.html copy keeps its Order button in the menu */
 }
-/* Phones: Order becomes a WhatsApp icon button so "Sign in" keeps its words */
 @media (max-width: 599px) {
   .nav { gap: 12px; }
   .nav-actions { gap: 8px; }
-  .nav-order { width: 40px; padding: 0; }
-  .nav-order-label { display: none; }
 }
 @media (max-width: 480px) {
   .account-btn:not(.is-signed-in) { padding: 0 14px; }
@@ -177,8 +172,8 @@ kbd {
   .nav-actions { gap: 6px; }
   .logo { gap: 8px; font-size: 1.05rem; }
   .logo-mark { width: 32px; height: 32px; }
-  .nav-order, .nav-toggle, .account-btn { height: 36px; }
-  .nav-order, .account-btn.is-signed-in { width: 36px; }
+  .nav-toggle, .account-btn { height: 36px; }
+  .account-btn.is-signed-in { width: 36px; }
   .nav-toggle { padding: 6px; }
   .account-btn:not(.is-signed-in) { padding: 0 11px; font-size: .85rem; }
 }
@@ -817,11 +812,8 @@ a[data-support]:not([href]) { color: var(--text); text-decoration: none; }
         <a href="#support">Remote support</a>
         <a href="#faq">FAQ</a>
       </nav>
-      <!-- Always in the top bar (desktop and mobile): Order on WhatsApp + Sign in -->
+      <!-- Always in the top bar (desktop and mobile): Sign in (+ the menu button on smaller screens) -->
       <div class="nav-actions">
-        <a href="#" class="btn btn-wa btn-sm nav-order" aria-label="Order on WhatsApp" data-wa="Hi KeyGuard, I'd like to buy an antivirus license.">
-          <svg><use href="#i-whatsapp"/></svg><span class="nav-order-label">Order on WhatsApp</span>
-        </a>
         <!-- Optional sign-in (js/auth.js); opens the Account window -->
         <button type="button" class="account-btn" id="accountBtn" aria-haspopup="dialog" aria-controls="authDialog">
           <span class="account-avatar" id="accountAvatar" aria-hidden="true"><svg><use href="#i-user"/></svg></span>
@@ -915,7 +907,7 @@ a[data-support]:not([href]) { color: var(--text); text-decoration: none; }
             <span class="step-num">02</span>
             <svg><use href="#i-tag"/></svg>
             <h3>Pay securely</h3>
-            <p>Pay by UPI, card or bank transfer. You get a confirmation on the same chat.</p>
+            <p>Pay by UPI with GPay, PhonePe, Paytm or any UPI app. You get a confirmation on the same chat.</p>
           </li>
           <li class="step">
             <span class="step-num">03</span>
@@ -1096,7 +1088,7 @@ a[data-support]:not([href]) { color: var(--text); text-decoration: none; }
           </details>
           <details>
             <summary>What payment methods do you accept? <svg><use href="#i-chevron"/></svg></summary>
-            <p>UPI (GPay, PhonePe, Paytm), debit/credit cards and bank transfer. We share payment details on WhatsApp after confirming your order.</p>
+            <p>We accept UPI — pay instantly and securely with GPay, PhonePe, Paytm, BHIM or any UPI app. Tap <b>Buy Now</b> on any plan to get a QR code with the exact amount filled in, or order on WhatsApp and we'll share our UPI details right there.</p>
           </details>
         </div>
       </div>
@@ -1405,7 +1397,9 @@ window.KEYGUARD = {
   whatsappNumber: "919902227238",
 
   businessName: "KeyGuard",
-  supportHours: "Mon–Sat, 9:00 AM – 9:00 PM IST",
+  //   is a non-breaking space: it keeps "10 AM to 7 PM IST" together on one line,
+  // so on narrow screens the text only wraps after "Saturday,".
+  supportHours: "Monday – Saturday, 10 AM to 7 PM IST",
   email: "support@example.com",
   currency: "₹",
 

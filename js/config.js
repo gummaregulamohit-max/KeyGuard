@@ -11,7 +11,9 @@ window.KEYGUARD = {
   whatsappNumber: "919902227238",
 
   businessName: "KeyGuard",
-  supportHours: "Mon–Sat, 9:00 AM – 9:00 PM IST",
+  //   is a non-breaking space: it keeps "10 AM to 7 PM IST" together on one line,
+  // so on narrow screens the text only wraps after "Saturday,".
+  supportHours: "Monday – Saturday, 10 AM to 7 PM IST",
   email: "support@example.com",
   currency: "₹",
 
