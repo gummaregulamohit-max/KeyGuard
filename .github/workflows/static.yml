@@ -1,0 +1,48 @@
+# Deploys the repository root to GitHub Pages on every push to main.
+#
+# One-time setup on github.com: Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+# (With "Deploy from a branch" selected, this workflow's deploy step can't publish.)
+#
+# The files are published exactly as committed: index.html and Keyguard.html are uploaded as-is
+# (they're built locally with `node tools/build-standalone.mjs`; nothing here rebuilds or edits them).
+# .git, .github and other dot-files are left out of the published site.
+name: Deploy static content to Pages
+
+on:
+  push:
+    branches: ["main"]
+  # Lets you re-run a deploy by hand from the Actions tab
+  workflow_dispatch:
+
+# GITHUB_TOKEN permissions needed to deploy to Pages
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; let an in-progress deployment finish before the next starts
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload artifact (repository root)
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: "."
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
