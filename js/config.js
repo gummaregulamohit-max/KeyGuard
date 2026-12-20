@@ -11,7 +11,7 @@ window.KEYGUARD = {
   whatsappNumber: "919902227238",
 
   businessName: "KeyGuard",
-  //   is a non-breaking space: it keeps "10 AM to 7 PM IST" together on one line,
+  // The hours below use non-breaking spaces (they look like normal ones): they keep "10 AM to 7 PM IST" together on one line,
   // so on narrow screens the text only wraps after "Saturday,".
   supportHours: "Monday – Saturday, 10 AM to 7 PM IST",
   email: "support@example.com",
@@ -48,6 +48,7 @@ window.KEYGUARD = {
     payeeName: "MOHIT KUMAR G",
     merchantCode: "",
     timerMinutes: 5,
+    maxAmount: 100000, // UPI's usual limit for one payment; bigger carts are ordered on WhatsApp
   },
 
   // Products. `price` is your selling price. `mrp` (list price) is optional —

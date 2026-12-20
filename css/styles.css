@@ -102,7 +102,7 @@ kbd {
 .nav-links { display: flex; align-items: center; gap: 28px; margin-left: auto; margin-right: 12px; }
 .nav-links a:not(.btn) { color: var(--muted); font-weight: 500; font-size: .95rem; white-space: nowrap; }
 .nav-links a:not(.btn):hover { color: var(--text); text-decoration: none; }
-/* Top-bar actions, always visible: Sign in, (menu on smaller screens) */
+/* Top-bar actions, always visible: Sign in, Cart, (menu on smaller screens) */
 .nav-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .nav-toggle { display: none; background: none; border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
 .nav-toggle svg { width: 22px; height: 22px; }
@@ -123,7 +123,28 @@ kbd {
 .account-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .account-label { max-width: 13ch; overflow: hidden; text-overflow: ellipsis; } /* "Hi, Mohit" */
 
-/* Below 1000px the section links move into the menu; Sign in stays in the bar */
+/* Cart button: icon with a count, plus the running total */
+.cart-btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 5px;
+  border-radius: 999px; border: 1px solid var(--border-strong); background: transparent;
+  font-weight: 600; font-size: .9rem; white-space: nowrap; transition: border-color .2s, color .2s;
+}
+.cart-btn:hover { border-color: var(--accent); color: var(--accent); }
+.cart-icon {
+  position: relative; width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+  display: grid; place-items: center; color: var(--accent); background: rgba(34, 211, 238, .12);
+}
+.cart-icon svg { width: 17px; height: 17px; }
+.cart-badge {
+  position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 5px;
+  display: grid; place-items: center; border-radius: 999px; box-shadow: 0 0 0 2px var(--bg);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #04101a;
+  font-size: .68rem; font-weight: 800; line-height: 1;
+}
+.cart-label b { color: var(--accent); font-weight: 700; }
+.cart-label b:empty { display: none; }
+
+/* Below 1000px the section links move into the menu; Sign in and Cart stay in the bar */
 @media (max-width: 999px) {
   .nav-toggle { display: block; }
   .nav-links {
@@ -141,6 +162,11 @@ kbd {
 @media (max-width: 599px) {
   .nav { gap: 12px; }
   .nav-actions { gap: 8px; }
+  /* Phones: just the cart icon and its count */
+  .cart-btn { width: 40px; padding: 0; justify-content: center; }
+  .cart-label { display: none; }
+  .cart-icon { background: none; }
+  .cart-icon svg { width: 20px; height: 20px; }
 }
 @media (max-width: 480px) {
   .account-btn:not(.is-signed-in) { padding: 0 14px; }
@@ -154,8 +180,8 @@ kbd {
   .nav-actions { gap: 6px; }
   .logo { gap: 8px; font-size: 1.05rem; }
   .logo-mark { width: 32px; height: 32px; }
-  .nav-toggle, .account-btn { height: 36px; }
-  .account-btn.is-signed-in { width: 36px; }
+  .nav-toggle, .account-btn, .cart-btn { height: 36px; }
+  .account-btn.is-signed-in, .cart-btn { width: 36px; }
   .nav-toggle { padding: 6px; }
   .account-btn:not(.is-signed-in) { padding: 0 11px; font-size: .85rem; }
 }
@@ -315,10 +341,14 @@ kbd {
   box-shadow: 0 8px 24px -10px rgba(34, 211, 238, .7);
 }
 .btn-buy:hover, .btn-accent:hover { filter: brightness(1.08); }
-.buy-now { margin-bottom: 10px; }
+.buy-now, .add-cart { margin-bottom: 10px; }
+.add-cart { background: transparent; color: var(--accent); border-color: rgba(34, 211, 238, .45); }
+.add-cart:hover { border-color: var(--accent); background: rgba(34, 211, 238, .08); }
+.add-cart.is-in { color: var(--ok); border-color: rgba(52, 211, 153, .5); background: rgba(52, 211, 153, .08); }
 
 /* ---------- UPI payment window ---------- */
-.pay-dialog {
+/* The cart window (.cart-dialog) shares this frame */
+.pay-dialog, .cart-dialog {
   --brand: var(--accent);
   width: min(420px, calc(100% - 32px)); max-height: calc(100dvh - 32px);
   padding: 0; margin: auto; border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
@@ -326,8 +356,8 @@ kbd {
   box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .8); overflow-y: auto;
 }
 /* The account window (.auth-dialog) shares the backdrop and opening animation */
-.pay-dialog::backdrop, .auth-dialog::backdrop { background: rgba(3, 6, 12, .72); backdrop-filter: blur(4px); }
-.pay-dialog[open], .auth-dialog[open] { animation: pay-in .22s ease-out; }
+.pay-dialog::backdrop, .cart-dialog::backdrop, .auth-dialog::backdrop { background: rgba(3, 6, 12, .72); backdrop-filter: blur(4px); }
+.pay-dialog[open], .cart-dialog[open], .auth-dialog[open] { animation: pay-in .22s ease-out; }
 @keyframes pay-in { from { opacity: 0; transform: translateY(12px) scale(.98); } }
 .pay-box { padding: 22px; display: grid; gap: 16px; }
 
@@ -438,6 +468,51 @@ kbd {
 @media (max-width: 420px) {
   .pay-box { padding: 18px 16px; gap: 14px; }
   .pay-amount strong { font-size: 1.4rem; }
+}
+
+/* ---------- Cart window ---------- */
+/* The list scrolls; the heading, total and buttons stay in view */
+.cart-dialog { width: min(480px, calc(100% - 32px)); overflow: hidden; }
+.cart-box { display: flex; flex-direction: column; gap: 16px; max-height: calc(100dvh - 34px); padding: 22px; }
+.cart-box > * { flex-shrink: 0; }
+.cart-box h2 { outline: none; }
+.cart-lines {
+  flex: 0 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain;
+  list-style: none; margin: 0; padding: 0; border-block: 1px solid var(--border);
+}
+.cart-line { display: grid; grid-template-columns: 56px 1fr auto; gap: 4px 12px; padding: 14px 4px 14px 0; }
+.cart-line + .cart-line { border-top: 1px solid var(--border); }
+/* The shield shows through when a product photo isn't available */
+.cart-thumb {
+  grid-row: span 2; position: relative; width: 56px; height: 56px; border-radius: 10px; overflow: hidden;
+  display: grid; place-items: center; color: var(--brand); background: color-mix(in srgb, var(--brand) 18%, var(--bg));
+}
+.cart-thumb svg { width: 26px; height: 26px; }
+.cart-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.cart-info { min-width: 0; }
+.cart-info strong { display: block; font-size: .95rem; line-height: 1.3; overflow-wrap: anywhere; }
+.cart-info span { color: var(--muted); font-size: .85rem; }
+.cart-price { text-align: right; font-weight: 700; white-space: nowrap; }
+.cart-price small { display: block; color: var(--dim); font-size: .75rem; font-weight: 500; }
+.cart-line-actions { grid-column: 2 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.cart-qty { display: inline-flex; align-items: center; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); }
+.cart-qty button { width: 36px; height: 34px; display: grid; place-items: center; border: 0; background: none; color: var(--text); }
+.cart-qty button:hover:not(:disabled) { color: var(--accent); }
+.cart-qty button:disabled { color: var(--dim); opacity: .5; cursor: default; }
+.cart-qty svg { width: 16px; height: 16px; }
+.cart-qty output { min-width: 24px; text-align: center; font-weight: 700; font-size: .92rem; }
+.cart-foot { display: grid; gap: 10px; }
+.cart-note { margin: 0; text-align: center; font-size: .88rem; color: var(--muted); }
+.cart-links { display: flex; justify-content: space-between; gap: 12px; }
+.cart-empty { display: grid; justify-items: center; gap: 14px; padding: 10px 0 4px; text-align: center; color: var(--muted); }
+.cart-empty p { margin: 0; max-width: 32ch; }
+.cart-empty-icon { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: var(--accent); background: rgba(34, 211, 238, .12); }
+.cart-empty-icon svg { width: 30px; height: 30px; }
+@media (max-width: 420px) { .cart-box { padding: 18px 16px; gap: 14px; } }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: 0; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 
 /* ---------- Account window: Sign In / Create Account (KeyGuard dark theme) ---------- */

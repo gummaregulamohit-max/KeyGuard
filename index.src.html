@@ -35,6 +35,10 @@
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 7v5l3 2"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 21a8 8 0 0 1 16 0"/></symbol>
     <symbol id="i-external" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <!-- Cart -->
+    <symbol id="i-cart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M2.5 4h2.6l2.3 11h10.4l2.2-8H6"/><circle cx="9" cy="19.2" r="1.6" fill="currentColor"/><circle cx="16.6" cy="19.2" r="1.6" fill="currentColor"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 6v12M6 12h12"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 12h12"/></symbol>
     <!-- Sign in window -->
     <symbol id="i-login" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l4-4-4-4M14 12H4"/></symbol>
     <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m3.5 6.5 8.5 6 8.5-6"/></symbol>
@@ -58,12 +62,17 @@
         <a href="#support">Remote support</a>
         <a href="#faq">FAQ</a>
       </nav>
-      <!-- Always in the top bar (desktop and mobile): Sign in (+ the menu button on smaller screens) -->
+      <!-- Always in the top bar (desktop and mobile): Sign in, Cart (+ the menu button on smaller screens) -->
       <div class="nav-actions">
         <!-- Optional sign-in (js/auth.js); opens the Account window -->
         <button type="button" class="account-btn" id="accountBtn" aria-haspopup="dialog" aria-controls="authDialog">
           <span class="account-avatar" id="accountAvatar" aria-hidden="true"><svg><use href="#i-user"/></svg></span>
           <span class="account-label" id="accountLabel">Sign in</span>
+        </button>
+        <!-- Cart (js/main.js): item count + running total; opens the Cart window -->
+        <button type="button" class="cart-btn" id="cartBtn" aria-haspopup="dialog" aria-controls="cartDialog" aria-label="Cart, empty">
+          <span class="cart-icon" aria-hidden="true"><svg><use href="#i-cart"/></svg><b class="cart-badge" id="cartBadge" hidden></b></span>
+          <span class="cart-label" aria-hidden="true">Cart <b id="cartBtnTotal"></b></span>
         </button>
         <button class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks">
           <svg><use href="#i-menu"/></svg>
@@ -119,7 +128,7 @@
         <div class="section-head">
           <span class="kicker">Products & pricing</span>
           <h2>Pick your protection</h2>
-          <p>All plans include free remote installation and activation. Choose a device count, then order on WhatsApp.</p>
+          <p>All plans include free remote installation and activation. Choose a device count, then buy it now, add it to your cart or order on WhatsApp.</p>
         </div>
 
         <div class="filters" role="tablist" aria-label="Filter by brand">
@@ -334,7 +343,7 @@
           </details>
           <details>
             <summary>What payment methods do you accept? <svg><use href="#i-chevron"/></svg></summary>
-            <p>We accept UPI — pay instantly and securely with GPay, PhonePe, Paytm, BHIM or any UPI app. Tap <b>Buy Now</b> on any plan to get a QR code with the exact amount filled in, or order on WhatsApp and we'll share our UPI details right there.</p>
+            <p>We accept UPI — pay instantly and securely with GPay, PhonePe, Paytm, BHIM or any UPI app. Tap <b>Buy Now</b> on any plan, or pay for your whole <b>cart</b> at once, to get a QR code with the exact amount filled in. You can also order on WhatsApp and we'll share our UPI details right there.</p>
           </details>
         </div>
       </div>
@@ -396,7 +405,53 @@
     <svg><use href="#i-whatsapp"/></svg>
   </a>
 
-  <!-- UPI payment window (opened by "Buy Now") -->
+  <!-- Cart window (opened by the cart button in the header). A temporary list kept in this browser:
+       it feeds the same UPI payment window and WhatsApp order as single plans (js/main.js). -->
+  <dialog class="cart-dialog" id="cartDialog" aria-labelledby="cartTitle">
+    <div class="cart-box">
+      <div class="pay-head">
+        <div>
+          <span class="kicker">Cart</span>
+          <h2 id="cartTitle" tabindex="-1">Your Cart</h2>
+          <p class="pay-plan" id="cartCount"></p>
+        </div>
+        <button type="button" class="pay-close" id="cartClose" aria-label="Close cart">
+          <svg><use href="#i-close"/></svg>
+        </button>
+      </div>
+
+      <!-- Empty -->
+      <div class="cart-empty" id="cartEmpty">
+        <span class="cart-empty-icon" aria-hidden="true"><svg><use href="#i-cart"/></svg></span>
+        <p>Add the plans you like and they'll wait here until you're ready to pay.</p>
+        <a class="btn btn-buy btn-block" href="#products" data-cart-close>Browse plans</a>
+      </div>
+
+      <!-- With items (rows rendered by main.js) -->
+      <ul class="cart-lines" id="cartLines"></ul>
+      <div class="cart-foot" id="cartFoot">
+        <div class="pay-amount">
+          <span>Total</span>
+          <strong id="cartTotal" aria-live="polite"></strong>
+        </div>
+        <button type="button" class="btn btn-buy btn-block" id="cartPay">
+          <svg><use href="#i-qr"/></svg> Pay via UPI
+        </button>
+        <p class="cart-note" id="cartNote" hidden></p>
+        <a class="btn btn-wa btn-block" id="cartOrder" href="#" target="_blank" rel="noopener">
+          <svg><use href="#i-whatsapp"/></svg> Order on WhatsApp
+        </a>
+        <div class="cart-links">
+          <a class="pay-link" href="#products" data-cart-close>Continue shopping</a>
+          <button type="button" class="pay-link" id="cartClear">Clear cart</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <!-- Announces "added to cart" to screen readers -->
+  <p class="sr-only" id="cartLive" role="status"></p>
+
+  <!-- UPI payment window (opened by "Buy Now" and by the cart) -->
   <dialog class="pay-dialog" id="payDialog" aria-labelledby="payTitle">
     <div class="pay-box">
       <div class="pay-head">
@@ -461,7 +516,7 @@
       <div class="pay-view pay-view-success pay-result">
         <div class="pay-result-icon is-ok"><svg><use href="#i-check"/></svg></div>
         <h3 tabindex="-1">Payment successful</h3>
-        <p>Thanks! We've received your screenshot for order <b class="pay-ref"></b>. Your licence key and installation help will arrive on WhatsApp in a few minutes.</p>
+        <p>Thanks! We've received your screenshot for order <b class="pay-ref"></b>. Your <span id="payKeys">licence key</span> and installation help will arrive on WhatsApp in a few minutes.</p>
         <p class="pay-note" data-support-block>Need help with this key later? Post-purchase support: <a data-support>@keyguardsupport</a> — quote ref <b class="pay-ref"></b>.</p>
         <button type="button" class="btn btn-ghost btn-block" id="payDone">Done</button>
       </div>

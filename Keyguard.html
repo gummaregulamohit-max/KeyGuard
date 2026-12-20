@@ -120,7 +120,7 @@ kbd {
 .nav-links { display: flex; align-items: center; gap: 28px; margin-left: auto; margin-right: 12px; }
 .nav-links a:not(.btn) { color: var(--muted); font-weight: 500; font-size: .95rem; white-space: nowrap; }
 .nav-links a:not(.btn):hover { color: var(--text); text-decoration: none; }
-/* Top-bar actions, always visible: Sign in, (menu on smaller screens) */
+/* Top-bar actions, always visible: Sign in, Cart, (menu on smaller screens) */
 .nav-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .nav-toggle { display: none; background: none; border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
 .nav-toggle svg { width: 22px; height: 22px; }
@@ -141,7 +141,28 @@ kbd {
 .account-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .account-label { max-width: 13ch; overflow: hidden; text-overflow: ellipsis; } /* "Hi, Mohit" */
 
-/* Below 1000px the section links move into the menu; Sign in stays in the bar */
+/* Cart button: icon with a count, plus the running total */
+.cart-btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 5px;
+  border-radius: 999px; border: 1px solid var(--border-strong); background: transparent;
+  font-weight: 600; font-size: .9rem; white-space: nowrap; transition: border-color .2s, color .2s;
+}
+.cart-btn:hover { border-color: var(--accent); color: var(--accent); }
+.cart-icon {
+  position: relative; width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+  display: grid; place-items: center; color: var(--accent); background: rgba(34, 211, 238, .12);
+}
+.cart-icon svg { width: 17px; height: 17px; }
+.cart-badge {
+  position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 5px;
+  display: grid; place-items: center; border-radius: 999px; box-shadow: 0 0 0 2px var(--bg);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #04101a;
+  font-size: .68rem; font-weight: 800; line-height: 1;
+}
+.cart-label b { color: var(--accent); font-weight: 700; }
+.cart-label b:empty { display: none; }
+
+/* Below 1000px the section links move into the menu; Sign in and Cart stay in the bar */
 @media (max-width: 999px) {
   .nav-toggle { display: block; }
   .nav-links {
@@ -159,6 +180,11 @@ kbd {
 @media (max-width: 599px) {
   .nav { gap: 12px; }
   .nav-actions { gap: 8px; }
+  /* Phones: just the cart icon and its count */
+  .cart-btn { width: 40px; padding: 0; justify-content: center; }
+  .cart-label { display: none; }
+  .cart-icon { background: none; }
+  .cart-icon svg { width: 20px; height: 20px; }
 }
 @media (max-width: 480px) {
   .account-btn:not(.is-signed-in) { padding: 0 14px; }
@@ -172,8 +198,8 @@ kbd {
   .nav-actions { gap: 6px; }
   .logo { gap: 8px; font-size: 1.05rem; }
   .logo-mark { width: 32px; height: 32px; }
-  .nav-toggle, .account-btn { height: 36px; }
-  .account-btn.is-signed-in { width: 36px; }
+  .nav-toggle, .account-btn, .cart-btn { height: 36px; }
+  .account-btn.is-signed-in, .cart-btn { width: 36px; }
   .nav-toggle { padding: 6px; }
   .account-btn:not(.is-signed-in) { padding: 0 11px; font-size: .85rem; }
 }
@@ -333,10 +359,14 @@ kbd {
   box-shadow: 0 8px 24px -10px rgba(34, 211, 238, .7);
 }
 .btn-buy:hover, .btn-accent:hover { filter: brightness(1.08); }
-.buy-now { margin-bottom: 10px; }
+.buy-now, .add-cart { margin-bottom: 10px; }
+.add-cart { background: transparent; color: var(--accent); border-color: rgba(34, 211, 238, .45); }
+.add-cart:hover { border-color: var(--accent); background: rgba(34, 211, 238, .08); }
+.add-cart.is-in { color: var(--ok); border-color: rgba(52, 211, 153, .5); background: rgba(52, 211, 153, .08); }
 
 /* ---------- UPI payment window ---------- */
-.pay-dialog {
+/* The cart window (.cart-dialog) shares this frame */
+.pay-dialog, .cart-dialog {
   --brand: var(--accent);
   width: min(420px, calc(100% - 32px)); max-height: calc(100dvh - 32px);
   padding: 0; margin: auto; border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
@@ -344,8 +374,8 @@ kbd {
   box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .8); overflow-y: auto;
 }
 /* The account window (.auth-dialog) shares the backdrop and opening animation */
-.pay-dialog::backdrop, .auth-dialog::backdrop { background: rgba(3, 6, 12, .72); backdrop-filter: blur(4px); }
-.pay-dialog[open], .auth-dialog[open] { animation: pay-in .22s ease-out; }
+.pay-dialog::backdrop, .cart-dialog::backdrop, .auth-dialog::backdrop { background: rgba(3, 6, 12, .72); backdrop-filter: blur(4px); }
+.pay-dialog[open], .cart-dialog[open], .auth-dialog[open] { animation: pay-in .22s ease-out; }
 @keyframes pay-in { from { opacity: 0; transform: translateY(12px) scale(.98); } }
 .pay-box { padding: 22px; display: grid; gap: 16px; }
 
@@ -456,6 +486,51 @@ kbd {
 @media (max-width: 420px) {
   .pay-box { padding: 18px 16px; gap: 14px; }
   .pay-amount strong { font-size: 1.4rem; }
+}
+
+/* ---------- Cart window ---------- */
+/* The list scrolls; the heading, total and buttons stay in view */
+.cart-dialog { width: min(480px, calc(100% - 32px)); overflow: hidden; }
+.cart-box { display: flex; flex-direction: column; gap: 16px; max-height: calc(100dvh - 34px); padding: 22px; }
+.cart-box > * { flex-shrink: 0; }
+.cart-box h2 { outline: none; }
+.cart-lines {
+  flex: 0 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain;
+  list-style: none; margin: 0; padding: 0; border-block: 1px solid var(--border);
+}
+.cart-line { display: grid; grid-template-columns: 56px 1fr auto; gap: 4px 12px; padding: 14px 4px 14px 0; }
+.cart-line + .cart-line { border-top: 1px solid var(--border); }
+/* The shield shows through when a product photo isn't available */
+.cart-thumb {
+  grid-row: span 2; position: relative; width: 56px; height: 56px; border-radius: 10px; overflow: hidden;
+  display: grid; place-items: center; color: var(--brand); background: color-mix(in srgb, var(--brand) 18%, var(--bg));
+}
+.cart-thumb svg { width: 26px; height: 26px; }
+.cart-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.cart-info { min-width: 0; }
+.cart-info strong { display: block; font-size: .95rem; line-height: 1.3; overflow-wrap: anywhere; }
+.cart-info span { color: var(--muted); font-size: .85rem; }
+.cart-price { text-align: right; font-weight: 700; white-space: nowrap; }
+.cart-price small { display: block; color: var(--dim); font-size: .75rem; font-weight: 500; }
+.cart-line-actions { grid-column: 2 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.cart-qty { display: inline-flex; align-items: center; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); }
+.cart-qty button { width: 36px; height: 34px; display: grid; place-items: center; border: 0; background: none; color: var(--text); }
+.cart-qty button:hover:not(:disabled) { color: var(--accent); }
+.cart-qty button:disabled { color: var(--dim); opacity: .5; cursor: default; }
+.cart-qty svg { width: 16px; height: 16px; }
+.cart-qty output { min-width: 24px; text-align: center; font-weight: 700; font-size: .92rem; }
+.cart-foot { display: grid; gap: 10px; }
+.cart-note { margin: 0; text-align: center; font-size: .88rem; color: var(--muted); }
+.cart-links { display: flex; justify-content: space-between; gap: 12px; }
+.cart-empty { display: grid; justify-items: center; gap: 14px; padding: 10px 0 4px; text-align: center; color: var(--muted); }
+.cart-empty p { margin: 0; max-width: 32ch; }
+.cart-empty-icon { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: var(--accent); background: rgba(34, 211, 238, .12); }
+.cart-empty-icon svg { width: 30px; height: 30px; }
+@media (max-width: 420px) { .cart-box { padding: 18px 16px; gap: 14px; } }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: 0; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 
 /* ---------- Account window: Sign In / Create Account (KeyGuard dark theme) ---------- */
@@ -789,6 +864,10 @@ a[data-support]:not([href]) { color: var(--text); text-decoration: none; }
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 7v5l3 2"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 21a8 8 0 0 1 16 0"/></symbol>
     <symbol id="i-external" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <!-- Cart -->
+    <symbol id="i-cart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M2.5 4h2.6l2.3 11h10.4l2.2-8H6"/><circle cx="9" cy="19.2" r="1.6" fill="currentColor"/><circle cx="16.6" cy="19.2" r="1.6" fill="currentColor"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 6v12M6 12h12"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 12h12"/></symbol>
     <!-- Sign in window -->
     <symbol id="i-login" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l4-4-4-4M14 12H4"/></symbol>
     <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m3.5 6.5 8.5 6 8.5-6"/></symbol>
@@ -812,12 +891,17 @@ a[data-support]:not([href]) { color: var(--text); text-decoration: none; }
         <a href="#support">Remote support</a>
         <a href="#faq">FAQ</a>
       </nav>
-      <!-- Always in the top bar (desktop and mobile): Sign in (+ the menu button on smaller screens) -->
+      <!-- Always in the top bar (desktop and mobile): Sign in, Cart (+ the menu button on smaller screens) -->
       <div class="nav-actions">
         <!-- Optional sign-in (js/auth.js); opens the Account window -->
         <button type="button" class="account-btn" id="accountBtn" aria-haspopup="dialog" aria-controls="authDialog">
           <span class="account-avatar" id="accountAvatar" aria-hidden="true"><svg><use href="#i-user"/></svg></span>
           <span class="account-label" id="accountLabel">Sign in</span>
+        </button>
+        <!-- Cart (js/main.js): item count + running total; opens the Cart window -->
+        <button type="button" class="cart-btn" id="cartBtn" aria-haspopup="dialog" aria-controls="cartDialog" aria-label="Cart, empty">
+          <span class="cart-icon" aria-hidden="true"><svg><use href="#i-cart"/></svg><b class="cart-badge" id="cartBadge" hidden></b></span>
+          <span class="cart-label" aria-hidden="true">Cart <b id="cartBtnTotal"></b></span>
         </button>
         <button class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks">
           <svg><use href="#i-menu"/></svg>
@@ -873,7 +957,7 @@ a[data-support]:not([href]) { color: var(--text); text-decoration: none; }
         <div class="section-head">
           <span class="kicker">Products & pricing</span>
           <h2>Pick your protection</h2>
-          <p>All plans include free remote installation and activation. Choose a device count, then order on WhatsApp.</p>
+          <p>All plans include free remote installation and activation. Choose a device count, then buy it now, add it to your cart or order on WhatsApp.</p>
         </div>
 
         <div class="filters" role="tablist" aria-label="Filter by brand">
@@ -1088,7 +1172,7 @@ a[data-support]:not([href]) { color: var(--text); text-decoration: none; }
           </details>
           <details>
             <summary>What payment methods do you accept? <svg><use href="#i-chevron"/></svg></summary>
-            <p>We accept UPI — pay instantly and securely with GPay, PhonePe, Paytm, BHIM or any UPI app. Tap <b>Buy Now</b> on any plan to get a QR code with the exact amount filled in, or order on WhatsApp and we'll share our UPI details right there.</p>
+            <p>We accept UPI — pay instantly and securely with GPay, PhonePe, Paytm, BHIM or any UPI app. Tap <b>Buy Now</b> on any plan, or pay for your whole <b>cart</b> at once, to get a QR code with the exact amount filled in. You can also order on WhatsApp and we'll share our UPI details right there.</p>
           </details>
         </div>
       </div>
@@ -1150,7 +1234,53 @@ a[data-support]:not([href]) { color: var(--text); text-decoration: none; }
     <svg><use href="#i-whatsapp"/></svg>
   </a>
 
-  <!-- UPI payment window (opened by "Buy Now") -->
+  <!-- Cart window (opened by the cart button in the header). A temporary list kept in this browser:
+       it feeds the same UPI payment window and WhatsApp order as single plans (js/main.js). -->
+  <dialog class="cart-dialog" id="cartDialog" aria-labelledby="cartTitle">
+    <div class="cart-box">
+      <div class="pay-head">
+        <div>
+          <span class="kicker">Cart</span>
+          <h2 id="cartTitle" tabindex="-1">Your Cart</h2>
+          <p class="pay-plan" id="cartCount"></p>
+        </div>
+        <button type="button" class="pay-close" id="cartClose" aria-label="Close cart">
+          <svg><use href="#i-close"/></svg>
+        </button>
+      </div>
+
+      <!-- Empty -->
+      <div class="cart-empty" id="cartEmpty">
+        <span class="cart-empty-icon" aria-hidden="true"><svg><use href="#i-cart"/></svg></span>
+        <p>Add the plans you like and they'll wait here until you're ready to pay.</p>
+        <a class="btn btn-buy btn-block" href="#products" data-cart-close>Browse plans</a>
+      </div>
+
+      <!-- With items (rows rendered by main.js) -->
+      <ul class="cart-lines" id="cartLines"></ul>
+      <div class="cart-foot" id="cartFoot">
+        <div class="pay-amount">
+          <span>Total</span>
+          <strong id="cartTotal" aria-live="polite"></strong>
+        </div>
+        <button type="button" class="btn btn-buy btn-block" id="cartPay">
+          <svg><use href="#i-qr"/></svg> Pay via UPI
+        </button>
+        <p class="cart-note" id="cartNote" hidden></p>
+        <a class="btn btn-wa btn-block" id="cartOrder" href="#" target="_blank" rel="noopener">
+          <svg><use href="#i-whatsapp"/></svg> Order on WhatsApp
+        </a>
+        <div class="cart-links">
+          <a class="pay-link" href="#products" data-cart-close>Continue shopping</a>
+          <button type="button" class="pay-link" id="cartClear">Clear cart</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <!-- Announces "added to cart" to screen readers -->
+  <p class="sr-only" id="cartLive" role="status"></p>
+
+  <!-- UPI payment window (opened by "Buy Now" and by the cart) -->
   <dialog class="pay-dialog" id="payDialog" aria-labelledby="payTitle">
     <div class="pay-box">
       <div class="pay-head">
@@ -1215,7 +1345,7 @@ a[data-support]:not([href]) { color: var(--text); text-decoration: none; }
       <div class="pay-view pay-view-success pay-result">
         <div class="pay-result-icon is-ok"><svg><use href="#i-check"/></svg></div>
         <h3 tabindex="-1">Payment successful</h3>
-        <p>Thanks! We've received your screenshot for order <b class="pay-ref"></b>. Your licence key and installation help will arrive on WhatsApp in a few minutes.</p>
+        <p>Thanks! We've received your screenshot for order <b class="pay-ref"></b>. Your <span id="payKeys">licence key</span> and installation help will arrive on WhatsApp in a few minutes.</p>
         <p class="pay-note" data-support-block>Need help with this key later? Post-purchase support: <a data-support>@keyguardsupport</a> — quote ref <b class="pay-ref"></b>.</p>
         <button type="button" class="btn btn-ghost btn-block" id="payDone">Done</button>
       </div>
@@ -1397,7 +1527,7 @@ window.KEYGUARD = {
   whatsappNumber: "919902227238",
 
   businessName: "KeyGuard",
-  //   is a non-breaking space: it keeps "10 AM to 7 PM IST" together on one line,
+  // The hours below use non-breaking spaces (they look like normal ones): they keep "10 AM to 7 PM IST" together on one line,
   // so on narrow screens the text only wraps after "Saturday,".
   supportHours: "Monday – Saturday, 10 AM to 7 PM IST",
   email: "support@example.com",
@@ -1434,6 +1564,7 @@ window.KEYGUARD = {
     payeeName: "MOHIT KUMAR G",
     merchantCode: "",
     timerMinutes: 5,
+    maxAmount: 100000, // UPI's usual limit for one payment; bigger carts are ordered on WhatsApp
   },
 
   // Products. `price` is your selling price. `mrp` (list price) is optional —
@@ -2094,10 +2225,32 @@ window.KEYGUARD = {
       ? `<span class="mrp">${fmt(p.mrp)}</span><span class="save">${off(p)}% off</span>`
       : "");
 
-  function orderMessage(product, plan) {
-    return `Hi ${cfg.businessName}, I'd like to order:\n` +
-      `• ${product.name}\n• Plan: ${plan.label}\n• Price: ${fmt(plan.price)}\n\n` +
+  /* An order is a list of items, { product, plan, qty }: one for a product card's own
+     buttons, one or more for the cart. Both go through the same messages and UPI window. */
+  const sum = (items, of) => items.reduce((total, i) => total + of(i), 0);
+  const countOf = (items) => sum(items, (i) => i.qty);
+  const totalOf = (items) => sum(items, (i) => i.plan.price * i.qty);
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+  // What's in the order, as bullet lines for a WhatsApp message
+  function itemLines(items, priceLabel) {
+    if (countOf(items) === 1) {
+      const { product, plan } = items[0];
+      return `• ${product.name}\n• Plan: ${plan.label}\n• ${priceLabel}: ${fmt(plan.price)}`;
+    }
+    return items.map((i) => `• ${i.product.name} (${i.plan.label}) × ${i.qty}: ${fmt(i.plan.price * i.qty)}`).join("\n") +
+      `\n• Total: ${fmt(totalOf(items))}`;
+  }
+
+  function orderMessage(items) {
+    return `Hi ${cfg.businessName}, I'd like to order:\n${itemLines(items, "Price")}\n\n` +
       `Please share payment details. I'd also like free remote installation.`;
+  }
+
+  // The product + plan currently selected on a card
+  function cardItem(card) {
+    const product = cfg.products[+card.dataset.index];
+    return { product, plan: product.plans[+(card.dataset.plan || 0)], qty: 1 };
   }
 
   function renderProducts() {
@@ -2141,6 +2294,9 @@ window.KEYGUARD = {
                  <svg><use href="#i-qr"/></svg> Buy Now · Pay via UPI
                </button>`
             : ""}
+          <button type="button" class="btn btn-block add-cart">
+            <svg><use href="#i-cart"/></svg> <span>Add to Cart</span>
+          </button>
           <a class="btn btn-wa btn-block order" href="#">
             <svg><use href="#i-whatsapp"/></svg> Order on WhatsApp
           </a>
@@ -2149,17 +2305,22 @@ window.KEYGUARD = {
     // Order messages go in data-wa (set via the DOM, so no attribute escaping);
     // wireWhatsApp() turns them into links.
     $$(".card", grid).forEach((card) => {
-      const p = cfg.products[+card.dataset.index];
-      $(".order", card).dataset.wa = orderMessage(p, p.plans[0]);
+      $(".order", card).dataset.wa = orderMessage([cardItem(card)]);
     });
 
-    // Plan switching updates price + order link; Buy Now opens the UPI window
+    // Plan switching updates price + order link; Buy Now opens the UPI window;
+    // Add to Cart adds the selected plan, or opens the cart if it's already in there
     grid.addEventListener("click", (e) => {
       const buy = e.target.closest(".buy-now");
       if (buy) {
-        const card = buy.closest(".card");
-        const product = cfg.products[+card.dataset.index];
-        openPayment(product, product.plans[+(card.dataset.plan || 0)]);
+        openPayment([cardItem(buy.closest(".card"))]);
+        return;
+      }
+      const add = e.target.closest(".add-cart");
+      if (add) {
+        const item = cardItem(add.closest(".card"));
+        if (cart.some((line) => line.plan === item.plan)) openCart();
+        else addToCart(item);
         return;
       }
       const btn = e.target.closest(".plan");
@@ -2187,8 +2348,9 @@ window.KEYGUARD = {
         $(".media-ph span", media).textContent = plan.label;
       }
       const orderLink = $(".order", card);
-      orderLink.dataset.wa = orderMessage(product, plan);
+      orderLink.dataset.wa = orderMessage([cardItem(card)]);
       setWa(orderLink);
+      renderCardCart(card);
     });
   }
 
@@ -2268,18 +2430,27 @@ window.KEYGUARD = {
   const timerMinutes = () => upi.timerMinutes || 5;
 
   let order = null;    // the current order (see createOrder for its shape)
-  let current = null;  // { product, plan } — kept so "Try again" can start a fresh order
+  let current = null;  // { items, fromCart } — kept so "Try again" can start a fresh order
   let timer = null;
 
-  function createOrder(product, plan) {
+  // Heading for the payment window: the product and plan, or a summary of the cart
+  function orderTitle(items) {
+    const count = countOf(items);
+    if (items.length > 1) return { title: "Your Cart", subtitle: `${plural(items.length, "plan")} · ${plural(count, "license")}` };
+    const { product, plan } = items[0];
+    return { title: product.name, subtitle: plan.label + (count > 1 ? ` × ${count}` : "") };
+  }
+
+  function createOrder(items) {
     const now = Date.now();
+    const { title, subtitle } = orderTitle(items);
     return {
       ref: newRef(),
       method: "upi_manual",          // e.g. "razorpay" / "cashfree" once a gateway is connected
-      product: product.name,
-      brand: product.brand,
-      plan: plan.label,
-      amount: plan.price,
+      product: title,
+      plan: subtitle,
+      items: items.map((i) => ({ product: i.product.name, brand: i.product.brand, plan: i.plan.label, price: i.plan.price, qty: i.qty })),
+      amount: totalOf(items),
       currency: "INR",
       status: ORDER_STATUS.PENDING,
       failReason: null,
@@ -2368,18 +2539,20 @@ window.KEYGUARD = {
   }
 
   /* ---------- Payment window ---------- */
-  // Starts a brand-new order (new ref, new QR, full timer) for the current product/plan.
+  // Starts a brand-new order (new ref, new QR, full timer) for the current items.
   function startOrder() {
-    const { product, plan } = current;
-    order = createOrder(product, plan);
-    const uri = upiUri(order.amount, `${order.ref} ${product.name} ${plan.label}`, order.ref);
-    const details = `• Order ref: ${order.ref}\n• ${product.name}\n• Plan: ${plan.label}\n• Amount: ${fmt(order.amount)}`;
+    const { items } = current;
+    order = createOrder(items);
+    const what = items.length > 1 ? `${cfg.businessName} ${plural(countOf(items), "license")}` : `${order.product} ${order.plan}`;
+    const uri = upiUri(order.amount, `${order.ref} ${what}`, order.ref);
+    const details = `• Order ref: ${order.ref}\n${itemLines(items, "Amount")}`;
+    const keys = countOf(items) > 1 ? "keys" : "key";
 
     renderQr(uri);
     $("#payAppLink").href = uri;
     $("#paySend").dataset.wa =
       `Hi ${cfg.businessName}, I've paid via UPI.\n${details}\n\n` +
-      `Attaching the payment screenshot. Please share my license key and set up remote installation.`;
+      `Attaching the payment screenshot. Please share my license ${keys} and set up remote installation.`;
     $("#payHelp").dataset.wa =
       `Hi ${cfg.businessName}, my UPI payment showed as failed on the website, but money may have been debited.\n${details}\n\n` +
       `Attaching the payment screenshot.`;
@@ -2389,13 +2562,17 @@ window.KEYGUARD = {
     startTimer();
   }
 
-  function openPayment(product, plan) {
+  function openPayment(items, fromCart = false) {
     const dlg = $("#payDialog");
-    current = { product, plan };
-    dlg.className = `pay-dialog brand-${product.brand}`;
-    $("#payProduct").textContent = product.name;
-    $("#payPlan").textContent = plan.label;
-    $("#payAmount").textContent = fmt(plan.price);
+    const { title, subtitle } = orderTitle(items);
+    current = { items, fromCart };
+    // Brand colours for a single brand, the site's own for a mixed cart
+    const brand = items.every((i) => i.product.brand === items[0].product.brand) ? ` brand-${items[0].product.brand}` : "";
+    dlg.className = `pay-dialog${brand}`;
+    $("#payProduct").textContent = title;
+    $("#payPlan").textContent = subtitle;
+    $("#payAmount").textContent = fmt(totalOf(items));
+    $("#payKeys").textContent = countOf(items) > 1 ? "licence keys" : "licence key";
     $("#payUpiId").textContent = upi.id;
     startOrder();
     if (typeof dlg.showModal === "function") dlg.showModal();
@@ -2450,6 +2627,153 @@ window.KEYGUARD = {
         copyBtn.setAttribute("aria-label", "Copy UPI ID");
       }, 1600);
     });
+  }
+
+  /* ---------- Cart ----------
+     A temporary list of plans, kept in this browser until the customer pays. Only the
+     product, plan and quantity are saved; prices always come from js/config.js, so a
+     price change or a removed plan is picked up the next time the page opens. */
+  const CART_KEY = "keyguard.cart";
+  const MAX_QTY = 10;
+  const UPI_MAX = upi.maxAmount || 100000;
+
+  let cart = readCart(); // [{ product, plan, qty }]
+
+  function readCart() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(CART_KEY)); } catch { /* unreadable: start empty */ }
+    const lines = [];
+    for (const s of Array.isArray(saved) ? saved : []) {
+      const product = s && cfg.products.find((p) => p.name === s.product);
+      const plan = product && product.plans.find((pl) => pl.label === s.plan);
+      const qty = Math.min(MAX_QTY, Math.floor(Number(s && s.qty)));
+      if (plan && qty >= 1 && !lines.some((l) => l.plan === plan)) lines.push({ product, plan, qty });
+    }
+    return lines;
+  }
+
+  function setCart(lines) {
+    cart = lines;
+    try {
+      if (cart.length) localStorage.setItem(CART_KEY, JSON.stringify(cart.map((l) => ({ product: l.product.name, plan: l.plan.label, qty: l.qty }))));
+      else localStorage.removeItem(CART_KEY);
+    } catch { /* private mode etc.: the cart still works until the page closes */ }
+    renderCart();
+  }
+
+  function addToCart(item) {
+    setCart([...cart, item]);
+    $("#cartLive").textContent = `${item.product.name}, ${item.plan.label}, added to your cart. ${plural(countOf(cart), "item")}, ${fmt(totalOf(cart))}.`;
+  }
+
+  // "Add to Cart", or "In cart" when the selected plan is already there
+  function renderCardCart(card) {
+    const { plan } = cardItem(card);
+    const line = cart.find((l) => l.plan === plan);
+    const btn = $(".add-cart", card);
+    btn.classList.toggle("is-in", !!line);
+    $("use", btn).setAttribute("href", line ? "#i-check" : "#i-cart");
+    $("span", btn).textContent = line ? `In cart (${line.qty}) · View cart` : "Add to Cart";
+  }
+
+  function renderCart() {
+    const count = countOf(cart);
+    const total = totalOf(cart);
+
+    $("#cartBtn").setAttribute("aria-label", count ? `Cart, ${plural(count, "item")}, ${fmt(total)}` : "Cart, empty");
+    $("#cartBadge").hidden = !count;
+    $("#cartBadge").textContent = count;
+    $("#cartBtnTotal").textContent = count ? fmt(total) : "";
+    $$("#productGrid .card").forEach(renderCardCart);
+
+    $("#cartEmpty").hidden = !!count;
+    $("#cartLines").hidden = !count;
+    $("#cartFoot").hidden = !count;
+    $("#cartCount").textContent = count ? `${plural(cart.length, "plan")} · ${plural(count, "license")}` : "";
+    $("#cartTotal").textContent = fmt(total);
+    $("#cartLines").innerHTML = cart.map((l, i) => `
+      <li class="cart-line brand-${l.product.brand}" data-line="${i}">
+        <span class="cart-thumb" aria-hidden="true">
+          <svg><use href="#i-shield"/></svg>
+          ${l.plan.image ? `<img src="${l.plan.image}" alt="" width="56" height="56" />` : ""}
+        </span>
+        <div class="cart-info"><strong>${l.product.name}</strong><span>${l.plan.label}</span></div>
+        <div class="cart-price">${fmt(l.plan.price * l.qty)}${l.qty > 1 ? `<small>${fmt(l.plan.price)} each</small>` : ""}</div>
+        <div class="cart-line-actions">
+          <div class="cart-qty" role="group" aria-label="Quantity of ${l.product.name}, ${l.plan.label}">
+            <button type="button" data-act="less" aria-label="One fewer"${l.qty <= 1 ? " disabled" : ""}><svg><use href="#i-minus"/></svg></button>
+            <output>${l.qty}</output>
+            <button type="button" data-act="more" aria-label="One more"${l.qty >= MAX_QTY ? " disabled" : ""}><svg><use href="#i-plus"/></svg></button>
+          </div>
+          <button type="button" class="pay-link" data-act="remove" aria-label="Remove ${l.product.name}, ${l.plan.label}">Remove</button>
+        </div>
+      </li>`).join("");
+    if (!count) return;
+
+    // UPI covers the whole cart when every brand takes it and the total is within UPI's limit
+    const overLimit = total > UPI_MAX;
+    const byUpi = !overLimit && cart.every((l) => upiEnabled(l.product));
+    $("#cartPay").hidden = !byUpi;
+    $("#cartNote").hidden = !overLimit;
+    $("#cartNote").textContent = `For orders above ${fmt(UPI_MAX)}, order on WhatsApp and we'll arrange the payment with you.`;
+    const orderLink = $("#cartOrder");
+    orderLink.dataset.wa = orderMessage(cart);
+    setWa(orderLink);
+  }
+
+  function openCart() {
+    const dlg = $("#cartDialog");
+    if (typeof dlg.showModal === "function") dlg.showModal();
+    else dlg.setAttribute("open", "");
+    $("#cartTitle").focus();
+  }
+
+  function closeCart() {
+    const dlg = $("#cartDialog");
+    if (typeof dlg.close === "function") dlg.close();
+    else dlg.removeAttribute("open");
+  }
+
+  function initCart() {
+    const dlg = $("#cartDialog");
+    $("#cartBtn").addEventListener("click", openCart);
+    $("#cartClose").addEventListener("click", closeCart);
+    dlg.addEventListener("click", (e) => {
+      if (e.target === dlg || e.target.closest("[data-cart-close]")) closeCart();
+    });
+
+    $("#cartLines").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-act]");
+      if (!btn) return;
+      const act = btn.dataset.act;
+      const i = +btn.closest(".cart-line").dataset.line;
+      if (act === "remove") {
+        setCart(cart.filter((_, j) => j !== i));
+        $("#cartTitle").focus();
+        return;
+      }
+      const qty = Math.min(MAX_QTY, Math.max(1, cart[i].qty + (act === "more" ? 1 : -1)));
+      setCart(cart.map((l, j) => (j === i ? { ...l, qty } : l)));
+      // The rows were redrawn: put focus back on the same control (or its neighbour at the limit)
+      const row = $(`.cart-line[data-line="${i}"]`);
+      ($(`[data-act="${act}"]:not(:disabled)`, row) || $(".cart-qty button:not(:disabled)", row)).focus();
+    });
+    // A photo that can't load leaves the shield behind it ("error" doesn't bubble, so capture it)
+    $("#cartLines").addEventListener("error", (e) => { if (e.target.tagName === "IMG") e.target.remove(); }, true);
+
+    $("#cartClear").addEventListener("click", () => { setCart([]); $("#cartTitle").focus(); });
+    $("#cartPay").addEventListener("click", () => { closeCart(); openPayment([...cart], true); });
+
+    // Paid for: take those plans out. An unfinished payment leaves the cart as it was.
+    document.addEventListener("keyguard:order", (e) => {
+      if (e.detail.status !== ORDER_STATUS.SUCCESS || !current.fromCart) return;
+      setCart(cart.filter((l) => !current.items.some((paid) => paid.plan === l.plan)));
+    });
+    // Keep the cart the same in every open tab
+    window.addEventListener("storage", (e) => {
+      if (e.key === CART_KEY || e.key === null) { cart = readCart(); renderCart(); }
+    });
+    renderCart();
   }
 
   /* ---------- Brand filter ---------- */
@@ -2571,6 +2895,7 @@ window.KEYGUARD = {
 
   renderProducts();
   initPayment();
+  initCart();
   initFilters();
   initTools();
   initNav();
